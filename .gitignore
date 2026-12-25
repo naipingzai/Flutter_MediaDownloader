@@ -1,0 +1,92 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/tools/
+*.apk
+*.aab
+*.dex
+*.class
+*.log
+*.tmp
+*.bak
+logcat_full.txt
+logcat_search.txt
+build_output*.txt
+push_*.txt
+screen.png
+__pycache__/
+*.pyc
+*.pyo
+
+# 旧脚本
+/run_build.bat
+/tools/build.bat
+/kapt_detail.txt
+/do_push.bat
+/do_push2.bat
+/push.bat
+
+# 构建产物
+/app/build/
+/build/
+/.gradle/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+/.idea/
+*.iml
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# 环境
+.env
+.env.local
+
+# Signing
+*.jks
+*.keystore
+signing.properties
+
+.vscode/
+local.properties
+app/build/
+build/
+
+.vscode/
+local.properties
+app/build/
+build/
+
+# Flutter 构建产物
+.dart_tool/
+build/
+android/.gradle/
+*.log
+
+# Flutter/Gradle 工具生成文件
+*.uuid
+
+# 参考截图等临时文件
+/Screenshot_*
+mdl_links/

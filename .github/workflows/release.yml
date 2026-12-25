@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.47.8"
+
+jobs:
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Linux 构建依赖
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter build linux --release
+
+      - name: 打包
+        run: |
+          cp -r build/linux/x64/release/bundle MediaDownloader-linux-x64
+          tar -czf MediaDownloader-linux-x64.tar.gz MediaDownloader-linux-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: MediaDownloader-linux-x64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter build windows --release
+
+      - name: FFI 冒烟（含 cookie 路径）
+        run: |
+          Copy-Item build\windows\x64\runner\Release\mediadl.dll .
+          dart run tool/ffi_smoke.dart
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse build/windows/x64/runner/Release MediaDownloader-windows-x64
+          tar -czf MediaDownloader-windows-x64.tar.gz MediaDownloader-windows-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: MediaDownloader-windows-x64.tar.gz
+          if-no-files-found: error
+
+  android:
+    name: Android arm64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: 安装项目固定的 NDK
+        run: ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;29.0.14206865" "ndk;28.2.13676358" > /dev/null
+
+      - run: flutter build apk --release --target-platform android-arm64
+
+      - name: 重命名产物
+        run: cp build/app/outputs/flutter-apk/app-release.apk MediaDownloader-android-arm64.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: MediaDownloader-android-arm64.apk
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    runs-on: ubuntu-latest
+    needs: [linux, windows, android]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取版本号
+        id: ver
+        run: |
+          v=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([0-9.]+).*$/\1/')
+          echo "version=v${v}" >> "$GITHUB_OUTPUT"
+
+      - name: 清理旧产物
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "${{ steps.ver.outputs.version }}" --cleanup-tag --yes || true
+
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.version }}
+          name: ${{ steps.ver.outputs.version }}
+          files: dist/*
+          fail_on_unmatched_files: true
