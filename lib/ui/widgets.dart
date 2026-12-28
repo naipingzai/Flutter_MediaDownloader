@@ -704,3 +704,48 @@ class RenderAdaptiveActionRow extends RenderBox
 }
 
 
+
+// 顶栏单字文字按钮（替代图标按钮）
+class AppBarCharButton extends StatelessWidget {
+  const AppBarCharButton({
+    super.key,
+    required this.label,
+    this.tooltip,
+    this.onPressed,
+    this.color,
+  });
+
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip ?? label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onPressed,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: !enabled
+                    ? scheme.onSurface.withValues(alpha: .38)
+                    : (color ?? scheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

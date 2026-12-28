@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, instantiateImageCodec;
+import 'dart:ui' show instantiateImageCodec;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +15,7 @@ import '../../core/task_manager.dart';
 import '../media_models.dart';
 import '../video_controls.dart';
 import 'media_feed.dart';
+import '../backdrop.dart';
 import '../widgets.dart';
 import '../popups/toast.dart';
 
@@ -115,8 +116,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
       appBar: AppBar(
         backgroundColor: scheme.surface,
         centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+        leading: AppBarCharButton(
+          label: '返',
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('${e.total} 个媒体', style: const TextStyle(fontSize: 15)),
@@ -133,13 +134,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
               background: scheme.primary.withValues(alpha: .15),
               foreground: scheme.primary,
             ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
+          AppBarCharButton(
+            label: '删',
             tooltip: '删除该动态',
             onPressed: _deleteEntry,
           ),
-          IconButton(
-            icon: const Icon(Icons.link),
+          AppBarCharButton(
+            label: '链',
             tooltip: '复制作品链接',
             onPressed: () {
               final link = widget.entry.workUrl;
@@ -151,8 +152,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
               showToast(context, '作品链接已复制');
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.folder_open),
+          AppBarCharButton(
+            label: '目',
             tooltip: '打开所在目录',
             onPressed: () async {
               final ok = await revealInFileManager(e.dir);
@@ -509,15 +510,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-          child: Image.file(
-            img,
-            fit: BoxFit.cover,
-            cacheWidth: 720,
-            errorBuilder: (_, __, ___) => Container(color: Colors.black87),
-          ),
-        ),
+        const MediaBackdropWidget(),
         Center(
           child: Image.file(
             img,
@@ -809,17 +802,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: Image.file(
-                  img,
-                  fit: BoxFit.cover,
-                  cacheWidth: 1600,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, __, ___) =>
-                      const ColoredBox(color: Colors.black),
-                ),
-              ),
+              const MediaBackdropWidget(),
               InteractiveViewer(
                 maxScale: 4,
                 alignment: Alignment.center,

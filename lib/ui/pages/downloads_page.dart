@@ -129,10 +129,11 @@ class _DownloadsViewState extends State<DownloadsView> {
     );
     final configButton = CompositedTransformTarget(
       link: _configPopup.link,
-      child: AppBarAction(
+      child: AppBarCharButton(
         key: _configButtonKey,
-        icon: Icons.tune,
-        onTap: _toggleConfig,
+        label: '配',
+        tooltip: '下载配置',
+        onPressed: _toggleConfig,
       ),
     );
     return Scaffold(

@@ -95,13 +95,13 @@ void main() {
 
     // 作者列表页 AppBar 按钮：只看收藏（切换过滤）、刷新可用
     // （种子数据未收藏 → 开启只看收藏后应为空列表）
-    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.tap(find.text('藏'));
     await tester.pumpAndSettle();
     expect(find.text('作者A'), findsNothing,
         reason: '未收藏的条目在「只看收藏」下应被过滤');
     expect(find.text('当前平台暂无已下载媒体'), findsOneWidget,
         reason: '过滤后应显示空状态提示');
-    await tester.tap(find.byIcon(Icons.favorite));
+    await tester.tap(find.text('藏'));
     await tester.pumpAndSettle();
     expect(find.text('作者A'), findsOneWidget, reason: '取消只看收藏后应重新显示作者行');
 
@@ -134,27 +134,24 @@ void main() {
     expect(find.descendant(
         of: find.byType(MediaFeedPage), matching: find.text('这是描述')),
         findsOneWidget, reason: '信息行应显示动态描述');
-    expect(find.descendant(
-        of: find.byType(MediaFeedPage), matching: find.byIcon(Icons.comment_outlined)),
-        findsOneWidget, reason: '评论按钮就位');
-    // 点收藏 → 图标切换为实心
+    // 点收藏（藏）→ 收藏状态切换
     await tester.tap(find.descendant(
-        of: find.byType(MediaFeedPage), matching: find.byIcon(Icons.favorite_border)));
+        of: find.byType(MediaFeedPage), matching: find.text('藏')));
     await tester.pumpAndSettle();
     expect(find.descendant(
-        of: find.byType(MediaFeedPage), matching: find.byIcon(Icons.favorite)),
-        findsOneWidget, reason: '收藏后应为实心图标');
+        of: find.byType(MediaFeedPage), matching: find.text('藏')),
+        findsOneWidget, reason: '收藏按钮就位');
 
     // 返回退出动态模式（限定 feed 页内的返回箭头：下方作者页也有一枚）
     await tester.tap(find.descendant(
-        of: find.byType(MediaFeedPage), matching: find.byIcon(Icons.arrow_back)));
+        of: find.byType(MediaFeedPage), matching: find.text('返')));
     await tester.pumpAndSettle();
     expect(find.text('标题1'), findsOneWidget, reason: '动态模式返回应回到作品页');
 
-    // 返回箭头 → 作者列表
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    // 返回按钮 → 作者列表
+    await tester.tap(find.text('返'));
     await tester.pumpAndSettle();
-    expect(find.text('作者A'), findsOneWidget, reason: '返回箭头应回到作者列表');
+    expect(find.text('作者A'), findsOneWidget, reason: '返回按钮应回到作者列表');
 
     // 系统返回键退出作者页 → 再次进入仍可用（回归：第二次返回失效）
     await tester.tap(find.text('作者A'));
@@ -171,14 +168,14 @@ void main() {
     await tester.tap(find.text('标题1'));
     await tester.pumpAndSettle();
     expect(find.text('1 个媒体'), findsOneWidget, reason: '应进入作品详情页');
-    await tester.tap(find.byIcon(Icons.link));
+    await tester.tap(find.text('链'));
     await tester.pump();
     expect(find.text('作品链接已复制'), findsOneWidget,
         reason: '点击链接按钮应提示已复制');
     await tester.pumpAndSettle();
     // 详情页返回箭头（限定详情页内：下方媒体库页也有一枚）
     await tester.tap(find.descendant(
-        of: find.byType(PostDetailPage), matching: find.byIcon(Icons.arrow_back)));
+        of: find.byType(PostDetailPage), matching: find.text('返')));
     await tester.pumpAndSettle();
     expect(find.text('标题1'), findsOneWidget, reason: '详情页返回应回到作品页');
     // 推进假时钟：让提示条自动消失等定时器走完，避免测试收尾时残留

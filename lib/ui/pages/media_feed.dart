@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, PointerSignalEvent;
@@ -13,8 +12,8 @@ import '../../core/task_manager.dart';
 import '../media_models.dart';
 import 'media_detail.dart' show PostDetailPage;
 import '../video_controls.dart';
+import '../backdrop.dart';
 import '../widgets.dart';
-import '../popups/anchored_popup.dart';
 import '../popups/toast.dart';
 
 class MediaFeedPage extends StatefulWidget {
@@ -76,7 +75,6 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
       PageController(initialPage: widget.initialIndex);
   DateTime _lastWheel = DateTime.now();
   int _index = 0;
-  final _commentsPopup = AnchoredPopup();
 
   @override
   void initState() {
@@ -100,7 +98,6 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
   @override
   void dispose() {
     _controlsTimer?.cancel();
-    _commentsPopup.dispose();
     _player.dispose();
     _pageCtrl.dispose();
     for (final c in _galleryCtrls.values) {
@@ -235,21 +232,6 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
     );
   }
 
-  void _toggleCommentsPopup(MediaEntry e) {
-    _commentsPopup.toggle(
-      context,
-      linkOverride: _commentLink(e.dir),
-      centered: true,
-      estimatedSize: const Size(360, 420),
-      panelBuilder: (context) => _commentsPanel(context, e),
-    );
-  }
-
-  final Map<String, LayerLink> _commentLinks = {};
-
-  LayerLink _commentLink(String dir) =>
-      _commentLinks.putIfAbsent(dir, LayerLink.new);
-
   @override
   Widget build(BuildContext context) {
     final s = TaskManager.instance.settings;
@@ -289,10 +271,13 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               bottom: false,
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    tooltip: '返回',
+                  TextButton(
                     onPressed: () => Navigator.pop(context),
+                    child: const Text('返',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white)),
                   ),
                   const Spacer(),
                   Text(
@@ -432,29 +417,20 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               ),
               const SizedBox(width: 8),
               _roundAction(
-                icon: CompositedTransformTarget(
-                  link: _commentLink(e.dir),
-                  child: const Icon(
-                    Icons.comment_outlined,
-                    size: 22,
-                    color: Colors.white,
-                  ),
-                ),
-                onTap: () => _toggleCommentsPopup(e),
-              ),
-              const SizedBox(width: 10),
-              _roundAction(
-                icon: Icon(
-                  _isFav(e) ? Icons.favorite : Icons.favorite_border,
-                  size: 20,
-                  color: _isFav(e) ? scheme.primary : Colors.white,
-                ),
+                icon: Text('藏',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: _isFav(e) ? scheme.primary : Colors.white)),
                 onTap: _toggleFav,
               ),
               const SizedBox(width: 10),
               _roundAction(
-                icon: const Icon(Icons.delete_outline,
-                    size: 20, color: Colors.white),
+                icon: const Text('删',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
                 onTap: () => _deleteCurrent(e),
               ),
               const SizedBox(width: 8),
@@ -496,20 +472,7 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
 
 
   Widget _itemBackground(MediaEntry e, {required bool active}) {
-    if (_hasVideo(e) || e.images.isEmpty) {
-      return const ColoredBox(color: Colors.black);
-    }
-    final idx = (_imgIdx[e.dir] ?? 0).clamp(0, e.images.length - 1);
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-      child: Image.file(
-        File(e.images[idx].path),
-        fit: BoxFit.cover,
-        cacheWidth: 1600, // 与前景同 key：共用解码缓存，前景背景一起出现
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
-      ),
-    );
+    return const MediaBackdropWidget();
   }
 
   Widget _mediaForeground(MediaEntry e, {required bool active}) {
@@ -634,85 +597,6 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
             gaplessPlayback: true,
           ),
         ),
-      ),
-    );
-  }
-
-
-  Widget _commentsPanel(BuildContext context, MediaEntry e) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: popupSurface(context),
-      borderRadius: BorderRadius.circular(kRadiusCard),
-      elevation: 8,
-      child: Container(
-        width: 360,
-        height: 420,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kRadiusCard),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: e.comments.isEmpty
-            ? const Center(child: Text('无评论数据'))
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: e.comments.length,
-                itemBuilder: (context, i) {
-                  final c = e.comments[i];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          radius: 14,
-                          backgroundImage: c.avatar.isNotEmpty
-                              ? NetworkImage(c.avatar)
-                              : null,
-                          child: c.avatar.isEmpty
-                              ? const Icon(Icons.person, size: 14)
-                              : null,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      c.nickname.isEmpty
-                                          ? c.userId
-                                          : c.nickname,
-                                      style: const TextStyle(fontSize: 12),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (c.digg > 0)
-                                    Text(
-                                      '赞 ${c.digg}',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: scheme.outline,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                c.text,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
       ),
     );
   }

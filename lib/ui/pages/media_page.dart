@@ -336,8 +336,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         centerTitle: false,
         leading: g == null
             ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back),
+            : AppBarCharButton(
+                label: '返',
                 tooltip: '返回作者列表',
                 onPressed: () => setState(() => _selectedAuthor = null),
               ),
@@ -359,29 +359,40 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             background: scheme.primary.withValues(alpha: .15),
             foreground: scheme.primary,
           ),
-          IconButton(
-            icon: Icon(_favOnly ? Icons.favorite : Icons.favorite_border),
+          AppBarCharButton(
+            label: '藏',
             color: _favOnly ? scheme.primary : null,
             tooltip: _favOnly ? '显示全部' : '只看收藏',
             onPressed: () => setState(() => _favOnly = !_favOnly),
           ),
-          if (g != null)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
+          if (g != null) ...[
+            AppBarCharButton(
+              label: '链',
+              tooltip: '复制该作者全部作品链接',
+              onPressed: () => _copyLinks(g.entries),
+            ),
+            AppBarCharButton(
+              label: '删',
               tooltip: '删除该作者全部文件',
               onPressed: () => _deleteAuthor(context, g),
-            )
-          else if (_groups.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
+            ),
+          ] else if (_groups.isNotEmpty) ...[
+            AppBarCharButton(
+              label: '链',
+              tooltip: '复制全部作品链接',
+              onPressed: _copyAllLinks,
+            ),
+            AppBarCharButton(
+              label: '删',
               tooltip: '删除全部文件',
               onPressed: () => _deleteAll(context),
             ),
+          ],
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: AppBarAction(
-              icon: Icons.refresh,
-              onTap: _scanning ? null : _scan,
+            child: AppBarCharButton(
+              label: '刷',
+              onPressed: _scanning ? null : _scan,
             ),
           ),
         ],
@@ -792,6 +803,21 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     showToast(context, '已删除文件并清除记录');
     _scan();
   }
+
+  // 提取作品链接到剪贴板（作者页=该作者；主页=全部）
+  void _copyLinks(List<MediaEntry> entries) {
+    final links =
+        [for (final e in entries) if (e.workUrl.isNotEmpty) e.workUrl];
+    if (links.isEmpty) {
+      showToast(context, '没有可提取的作品链接');
+      return;
+    }
+    Clipboard.setData(ClipboardData(text: links.join('\n')));
+    showToast(context, '已复制 ${links.length} 条作品链接');
+  }
+
+  void _copyAllLinks() =>
+      _copyLinks([for (final g in _groups) ...g.entries]);
 
   Future<void> _deleteAll(BuildContext context) async {
     final total = [for (final g in _groups) ...g.entries].length;
