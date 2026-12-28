@@ -277,58 +277,41 @@ class _PostDetailPageState extends State<PostDetailPage> {
     bool active,
   ) {
     final poster = e.images.isNotEmpty ? e.images.first : null;
-    if (active) {
-      // 播放参数到达前按封面比例撑区域，参数到达后无缝接管，避免进入/播放时跳变
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _toggleVideoControls,
-        child: FutureBuilder<double>(
-          future: poster == null ? null : _imageAspectFuture(poster),
-          builder: (context, posterSnap) {
-            final posterAspect = posterSnap.data;
-            return StreamBuilder<mk.VideoParams>(
-              stream: _player.stream.videoParams,
-              builder: (context, snap) {
-                final w = snap.data?.w ?? 0;
-                final h = snap.data?.h ?? 0;
-                final hasParams = w > 0 && h > 0;
-                final aspect = hasParams
-                    ? w / h
-                    : (_videoAspectByPath[v.path] ??
-                        posterAspect ??
-                        16 / 9);
-                return _videoBox(
-                  context,
-                  areaWidth: areaWidth,
-                  aspect: aspect,
-                  child: mkv.Video(
-                    controller: _videoController,
-                    controls: mkv.NoVideoControls,
-                    fit: BoxFit.contain,
-                  ),
-                );
-              },
+    // 预览与播放共用同一显示框：比例来源统一为 播放参数 > 文件探测 > 封面 > 16:9，
+    // 避免封面区域与视频实际区域不匹配
+    return FutureBuilder<double>(
+      future: poster == null ? null : _imageAspectFuture(poster),
+      builder: (context, posterSnap) {
+        return StreamBuilder<mk.VideoParams>(
+          stream: _player.stream.videoParams,
+          builder: (context, snap) {
+            final w = snap.data?.w ?? 0;
+            final h = snap.data?.h ?? 0;
+            final hasParams = w > 0 && h > 0;
+            final aspect = hasParams
+                ? w / h
+                : (_videoAspectByPath[v.path] ??
+                    posterSnap.data ??
+                    16 / 9);
+            return _videoBox(
+              context,
+              areaWidth: areaWidth,
+              aspect: aspect,
+              child: active
+                  ? GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _toggleVideoControls,
+                      child: mkv.Video(
+                        controller: _videoController,
+                        controls: mkv.NoVideoControls,
+                        fit: BoxFit.contain,
+                      ),
+                    )
+                  : _videoPreview(context, v, poster),
             );
           },
-        ),
-      );
-    }
-    if (poster == null) {
-      return _videoBox(
-        context,
-        areaWidth: areaWidth,
-        aspect: 16 / 9,
-        child: _videoPreview(context, v, null),
-      );
-    }
-    return FutureBuilder<double>(
-      future: _imageAspectFuture(poster),
-      builder: (context, snap) => _videoBox(
-        context,
-        areaWidth: areaWidth,
-        aspect: snap.data ?? 16 / 9,
-        child: _videoPreview(context, v, poster),
-      ),
+        );
+      },
     );
   }
 
@@ -358,16 +341,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 size: 40,
                 color: Colors.white,
               ),
-            ),
-          ),
-          Positioned(
-            left: 10,
-            bottom: 8,
-            child: Text(
-              v.path.split('/').last,
-              style: const TextStyle(fontSize: 11, color: Colors.white),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
