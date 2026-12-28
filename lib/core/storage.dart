@@ -166,6 +166,27 @@ class Storage {
         removed++;
       } catch (_) {}
     }
+    // 上层清理：作者目录只剩「作者信息」或为空 → 连同删除；平台目录为空 → 删除
+    final norm = (String p) => p.replaceAll('\\', '/').toLowerCase();
+    final rootNorm = norm('$rootDir/output');
+    var parent = dir.parent;
+    for (var i = 0; i < 2; i++) {
+      if (!parent.existsSync()) break;
+      final pn = norm(parent.path);
+      if (pn == rootNorm || !pn.startsWith('$rootNorm/')) break;
+      final rest = parent.listSync();
+      final auxOnly = rest.isNotEmpty &&
+          rest.every((e) =>
+              e is Directory &&
+              norm(e.path).split('/').last == '作者信息');
+      if (rest.isNotEmpty && !auxOnly) break;
+      try {
+        await parent.delete(recursive: true);
+      } catch (_) {
+        break;
+      }
+      parent = parent.parent;
+    }
     final f = File('$rootDir/history.jsonl');
     if (!f.existsSync()) return removed;
     final kept = <String>[];

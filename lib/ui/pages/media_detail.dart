@@ -73,6 +73,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
       _pokeControls();
       _probeVideoAspect();
     });
+    _player.stream.error.listen((e) {
+      try {
+        Storage.instance.log('PLAYER', '详情页播放错误: $e');
+      } catch (_) {}
+    });
     _videoController = mkv.VideoController(
       _player,
       configuration: const mkv.VideoControllerConfiguration(
