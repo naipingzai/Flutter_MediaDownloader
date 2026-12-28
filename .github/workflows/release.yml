@@ -114,7 +114,23 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
+      - name: 构建 iOS（保留完整日志）
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign -v 2>&1 | tee ios_build.log
+
+      - name: 输出链接阶段错误
+        if: failure()
+        run: |
+          grep -n -B3 -A35 "Ld |Undefined symbol|duplicate symbol|error:" ios_build.log | tail -150 || true
+
+      - name: 上传完整构建日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios_build_log
+          path: ios_build.log
+          if-no-files-found: ignore
 
       - name: 打包未签名 ipa
         run: |
