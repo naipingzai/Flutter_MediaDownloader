@@ -391,6 +391,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
 				OTHER_LDFLAGS = "-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -573,6 +574,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
 				OTHER_LDFLAGS = "-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -596,6 +598,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
 				OTHER_LDFLAGS = "-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
