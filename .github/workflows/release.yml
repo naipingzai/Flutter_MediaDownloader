@@ -136,15 +136,13 @@ jobs:
           path: ios_build.log
           if-no-files-found: ignore
 
-      - name: 推送构建日志到 logs/ios 分支
+      - name: 发布日志为公开附件
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "ci-log"
-          git config user.email "ci@noreply"
-          git checkout -B logs/ios
-          git add ios_build.log
-          git commit -m "iOS 构建日志 (${GITHUB_RUN_ID})" || true
-          git push -f origin logs/ios
+          gh release view ci-logs --repo "$GITHUB_REPOSITORY" 2>/dev/null || gh release create ci-logs --repo "$GITHUB_REPOSITORY" --title "CI 构建日志" --notes "自动上传，用于诊断"
+          gh release upload ci-logs ios_build.log --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: 打包未签名 ipa
         run: |
