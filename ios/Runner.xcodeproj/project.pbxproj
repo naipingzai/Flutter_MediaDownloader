@@ -392,7 +392,7 @@
 					"@executable_path/Frameworks",
 				);
 				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
-				OTHER_LDFLAGS = "-export_dynamic";
+				OTHER_LDFLAGS = "-Wl,-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -575,7 +575,7 @@
 					"@executable_path/Frameworks",
 				);
 				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
-				OTHER_LDFLAGS = "-export_dynamic";
+				OTHER_LDFLAGS = "-Wl,-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -599,7 +599,7 @@
 					"@executable_path/Frameworks",
 				);
 				HEADER_SEARCH_PATHS = ("../native/include", "../native/src");
-				OTHER_LDFLAGS = "-export_dynamic";
+				OTHER_LDFLAGS = "-Wl,-export_dynamic";
 				PRODUCT_BUNDLE_IDENTIFIER = com.npznnz.mediaDownloader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
