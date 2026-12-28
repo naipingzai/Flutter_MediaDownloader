@@ -129,9 +129,9 @@ class _DownloadsViewState extends State<DownloadsView> {
     );
     final configButton = CompositedTransformTarget(
       link: _configPopup.link,
-      child: IconButton(
+      child: CompactIconButton(
         key: _configButtonKey,
-        icon: const Icon(Icons.miscellaneous_services_outlined),
+        icon: Icons.miscellaneous_services_outlined,
         tooltip: '下载配置',
         onPressed: _toggleConfig,
       ),
@@ -234,10 +234,8 @@ class _DownloadsViewState extends State<DownloadsView> {
                           overflow: TextOverflow.ellipsis),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.my_location, size: 18),
-                      color: scheme.error,
+                    CompactIconButton(
+                      icon: Icons.my_location,
                       tooltip: '定位到失败条目',
                       onPressed: _jumpToFailed,
                     ),

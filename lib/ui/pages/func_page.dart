@@ -673,37 +673,38 @@ class _FuncViewState extends State<FuncView> {
             padding: const EdgeInsets.only(right: 4),
             child: CompositedTransformTarget(
               link: _accountPopup.link,
-              child: IconButton(
+              child: CompactIconButton(
                 key: _accountBtnKey,
                 onPressed: _toggleAccountPopup,
                 tooltip: '账号',
-                icon: _accountAvatar.isNotEmpty
+                icon: Icons.account_circle_outlined,
+                child: _accountAvatar.isNotEmpty
                     ? ClipOval(
                         child: SizedBox(
-                          width: 24,
-                          height: 24,
+                          width: 22,
+                          height: 22,
                           child: Image.network(
                             _accountAvatar,
                             fit: BoxFit.cover,
                             headers: avatarHeadersFor(_plat.id),
                             errorBuilder: (_, __, ___) => const Icon(
                               Icons.account_circle_outlined,
-                              size: 24,
+                              size: 22,
                             ),
                           ),
                         ),
                       )
-                    : const Icon(Icons.account_circle_outlined, size: 24),
+                    : null,
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.folder_open),
+          CompactIconButton(
+            icon: Icons.folder_open,
             tooltip: '打开下载目录',
             onPressed: _openOutputDir,
           ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
+          CompactIconButton(
+            icon: Icons.settings_outlined,
             tooltip: '设置',
             onPressed: widget.onOpenSettings,
           ),

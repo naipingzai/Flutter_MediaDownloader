@@ -338,8 +338,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         centerTitle: false,
         leading: g == null
             ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back),
+            : CompactIconButton(
+                icon: Icons.arrow_back,
                 tooltip: '返回作者列表',
                 onPressed: () => setState(() => _selectedAuthor = null),
               ),
@@ -354,45 +354,45 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                     fontWeight: FontWeight.w600,
                     color: scheme.primary)),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.view_stream),
+          CompactIconButton(
+            icon: Icons.view_stream,
             tooltip: '动态模式（上下滑动浏览）',
             onPressed: _openFeed,
           ),
-          IconButton(
-            icon: Icon(_favOnly ? Icons.favorite : Icons.favorite_border),
-            color: _favOnly ? scheme.primary : null,
+          CompactIconButton(
+            icon: _favOnly ? Icons.favorite : Icons.favorite_border,
             tooltip: _favOnly ? '显示全部' : '只看收藏',
             onPressed: () => setState(() => _favOnly = !_favOnly),
           ),
           if (g != null) ...[
-            IconButton(
-              icon: const Icon(Icons.link),
+            CompactIconButton(
+              icon: Icons.link,
               tooltip: '复制该作者全部作品链接',
               onPressed: () => _copyLinks(g.entries),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
+            CompactIconButton(
+              icon: Icons.delete_sweep_outlined,
               tooltip: '删除该作者全部文件',
               onPressed: () => _deleteAuthor(context, g),
             ),
           ] else if (_groups.isNotEmpty) ...[
-            IconButton(
-              icon: const Icon(Icons.link),
+            CompactIconButton(
+              icon: Icons.link,
               tooltip: '复制全部作品链接',
               onPressed: _copyAllLinks,
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
+            CompactIconButton(
+              icon: Icons.delete_sweep_outlined,
               tooltip: '删除全部文件',
               onPressed: () => _deleteAll(context),
             ),
           ],
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: AppBarAction(
+            child: CompactIconButton(
               icon: Icons.refresh,
-              onTap: _scanning ? null : _scan,
+              tooltip: '刷新',
+              onPressed: _scanning ? null : _scan,
             ),
           ),
         ],
@@ -631,7 +631,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             ),
             CompactIconButton(
               icon: Icons.restart_alt,
-              color: scheme.primary,
               tooltip: '一键重新下载该作者全部动态',
               onPressed: () async {
                 final ok = await showConfirmDialog(
@@ -673,7 +672,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   }
 
   Widget _workRow(BuildContext context, MediaEntry e) {
-    final scheme = Theme.of(context).colorScheme;
     final dt = DateTime.fromMillisecondsSinceEpoch(e.history.finishedAt);
     final date =
         '${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -752,7 +750,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             ),
             CompactIconButton(
               icon: _isFav(e) ? Icons.favorite : Icons.favorite_border,
-              color: _isFav(e) ? scheme.primary : null,
               tooltip: _isFav(e) ? '取消收藏' : '收藏',
               onPressed: () => _toggleFavorite(e),
             ),

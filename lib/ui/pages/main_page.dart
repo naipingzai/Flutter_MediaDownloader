@@ -214,9 +214,10 @@ class _MainPageState extends State<MainPage> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: AppBarAction(
+            child: CompactIconButton(
               icon: Icons.playlist_remove,
-              onTap: _clearHistoryConfirm,
+              tooltip: '清空记录',
+              onPressed: _clearHistoryConfirm,
             ),
           ),
         ],
@@ -392,8 +393,8 @@ class _PaddedView extends StatelessWidget {
         automaticallyImplyLeading: false,
         centerTitle: false,
         leading: narrowBack
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
+            ? CompactIconButton(
+                icon: Icons.arrow_back,
                 tooltip: '返回',
                 onPressed: onNarrowBack)
             : null,

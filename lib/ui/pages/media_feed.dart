@@ -271,10 +271,10 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               bottom: false,
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    tooltip: '返回',
-                    onPressed: () => Navigator.pop(context),
+                  _roundAction(
+                    icon: const Icon(Icons.arrow_back,
+                        size: 20, color: Colors.white),
+                    onTap: () => Navigator.pop(context),
                   ),
                   const Spacer(),
                   Text(
@@ -282,12 +282,10 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
                     style: const TextStyle(fontSize: 13, color: Colors.white),
                   ),
                   const Spacer(),
-                  // 顺序模式单字圆框：随 = 随机 / 顺 = 默认（最新优先）
-                  IconButton(
+                  _roundAction(
                     icon: Icon(random ? Icons.shuffle : Icons.sort,
-                        color: Colors.white),
-                    tooltip: random ? '当前随机（点击切换默认顺序）' : '当前默认（点击切换随机）',
-                    onPressed: _toggleOrder,
+                        size: 20, color: Colors.white),
+                    onTap: _toggleOrder,
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -431,7 +429,7 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               const SizedBox(width: 8),
               if (widget.allowDetail)
                 _roundAction(
-                  icon: const Icon(Icons.article,
+                  icon: const Icon(Icons.view_stream,
                       size: 20, color: Colors.white),
                   onTap: () => Navigator.push(
                       context,

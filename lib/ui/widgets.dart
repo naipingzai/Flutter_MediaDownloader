@@ -29,51 +29,6 @@ class AppScrollbar extends StatelessWidget {
   }
 }
 
-class AppBarAction extends StatelessWidget {
-  const AppBarAction({
-    super.key,
-    required this.icon,
-    required this.onTap,
-    this.label,
-  });
-
-  final IconData icon;
-
-  final String? label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = OutlinedButton.styleFrom(
-      visualDensity: VisualDensity.compact,
-      padding: label == null
-          ? const EdgeInsets.symmetric(horizontal: 7)
-          : const EdgeInsets.symmetric(horizontal: 10),
-      minimumSize: Size(label == null ? 34 : 0, 34),
-      side: BorderSide(color: scheme.outlineVariant),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadiusButton)),
-    );
-    if (label == null) {
-      return OutlinedButton(
-        onPressed: onTap,
-        style: style,
-        child: Icon(icon, size: 16),
-      );
-    }
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      style: style,
-      icon: Icon(icon, size: 16),
-      label: Text(label!,
-          style: const TextStyle(fontSize: 12),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis),
-    );
-  }
-}
-
 class CompactIconButton extends StatelessWidget {
   const CompactIconButton({
     super.key,
@@ -81,9 +36,11 @@ class CompactIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.color,
+    this.child,
   });
 
   final IconData icon;
+  final Widget? child; // 提供时替代图标（如头像）
   final String tooltip;
   final VoidCallback? onPressed;
   final Color? color;
@@ -95,65 +52,19 @@ class CompactIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         onTap: onPressed,
         child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Icon(
-            icon,
-            size: 18,
-            color: !enabled
-                ? scheme.onSurface.withValues(alpha: .38)
-                : (color ?? scheme.onSurfaceVariant),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CharBadgeButton extends StatelessWidget {
-  const CharBadgeButton({
-    super.key,
-    required this.label,
-    required this.tooltip,
-    required this.onPressed,
-    this.size = 34,
-    this.background = const Color(0x4D000000),
-    this.foreground = Colors.white,
-  });
-
-  final String label;
-  final String tooltip;
-  final VoidCallback? onPressed;
-  final double size;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: background,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                    fontSize: size * 0.42,
-                    fontWeight: FontWeight.w600,
-                    color: foreground),
+          width: 36,
+          height: 36,
+          child: child ??
+              Icon(
+                icon,
+                size: 20,
+                color: !enabled
+                    ? scheme.onSurface.withValues(alpha: .38)
+                    : (color ?? scheme.onSurfaceVariant),
               ),
-            ),
-          ),
         ),
       ),
     );

@@ -116,15 +116,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
       appBar: AppBar(
         backgroundColor: scheme.surface,
         centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+        leading: CompactIconButton(
+          icon: Icons.arrow_back,
+          tooltip: '返回',
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('${e.total} 个媒体', style: const TextStyle(fontSize: 15)),
         actions: [
           if (widget.allowFeed)
-            IconButton(
-              icon: const Icon(Icons.view_stream),
+            CompactIconButton(
+              icon: Icons.view_stream,
               tooltip: '瀑布流显示',
               onPressed: () => Navigator.push(
                   context,
@@ -132,13 +133,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       builder: (_) => MediaFeedPage(
                           entries: [widget.entry], allowDetail: false))),
             ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
+          CompactIconButton(
+            icon: Icons.delete_outline,
             tooltip: '删除该动态',
             onPressed: _deleteEntry,
           ),
-          IconButton(
-            icon: const Icon(Icons.link),
+          CompactIconButton(
+            icon: Icons.link,
             tooltip: '复制作品链接',
             onPressed: () {
               final link = widget.entry.workUrl;
@@ -150,8 +151,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
               showToast(context, '作品链接已复制');
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.folder_open),
+          CompactIconButton(
+            icon: Icons.folder_open,
             tooltip: '打开所在目录',
             onPressed: () async {
               final ok = await revealInFileManager(e.dir);
@@ -538,7 +539,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
           const Spacer(),
           CompactIconButton(
             icon: hidden ? Icons.visibility_off : Icons.visibility,
-            color: hidden ? Theme.of(context).colorScheme.primary : null,
             tooltip: hidden ? '显示$label' : '隐藏$label',
             onPressed: () {
               setState(() => s.toggleDetailHidden(e.history.platform, sec));
