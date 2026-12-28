@@ -1,7 +1,7 @@
 // api.cpp —— C API 实现（FFI 边界）
 // 把 header-only 的算法实现包装为稳定的纯 C 接口。
 
-#include "mediadl.h"
+#include "../include/mediadl.h"
 
 #include <cstdlib>
 #include <cstring>
