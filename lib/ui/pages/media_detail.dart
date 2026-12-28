@@ -12,6 +12,7 @@ import '../../core/app_platform.dart';
 import '../../core/models.dart';
 import '../../core/storage.dart';
 import '../../core/task_manager.dart';
+import '../../core/video_meta.dart';
 import '../media_models.dart';
 import '../video_controls.dart';
 import 'media_feed.dart';
@@ -38,7 +39,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
   bool _isAudioActive = false;
   final Map<String, Future<double>> _posterAspectCache = {};
   final Map<String, double> _videoAspectByPath = {};
-  final Set<String> _probingPaths = {};
   int _currentEp = 0; // 当前选中的集数（多集视频）
 
   bool _controlsVisible = true;
@@ -91,29 +91,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final videos = widget.entry.videos;
     if (videos.isEmpty) return;
     final path = videos[_currentEp.clamp(0, videos.length - 1)].path;
-    if (_videoAspectByPath.containsKey(path) ||
-        _probingPaths.contains(path)) {
-      return;
-    }
-    _probingPaths.add(path);
-    final p = mk.Player();
-    try {
-      final aspect = await p.stream.videoParams
-          .map((v) {
-            final w = v.w ?? 0;
-            final h = v.h ?? 0;
-            return (w > 0 && h > 0) ? w / h : 0.0;
-          })
-          .firstWhere((a) => a > 0, orElse: () => 0.0)
-          .timeout(const Duration(seconds: 3));
-      if (aspect > 0) {
-        _videoAspectByPath[path] = aspect;
-        if (mounted) setState(() {});
-      }
-    } catch (_) {
-      // 探测失败：交由封面比例兜底
-    } finally {
-      await p.dispose();
+    if (_videoAspectByPath.containsKey(path)) return;
+    final aspect = await VideoMeta.aspectOf(File(path));
+    if (aspect != null) {
+      _videoAspectByPath[path] = aspect;
+      if (mounted) setState(() {});
     }
   }
 

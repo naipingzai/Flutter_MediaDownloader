@@ -13,6 +13,7 @@ import '../../core/task_manager.dart';
 import '../media_models.dart';
 import 'media_detail.dart' show PostDetailPage;
 import '../video_controls.dart';
+import '../../core/video_meta.dart';
 import '../backdrop.dart';
 import '../widgets.dart';
 import '../popups/toast.dart';
@@ -122,53 +123,6 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
     }
   }
 
-  // 进页面时直接解析本地视频文件的真实宽高（media_kit 暂停加载即可拿到参数，无需播放），
-  // 解析失败再用封面比例兜底
-  Future<void> _ensureVideoAspect(MediaEntry e) async {
-    if (!_hasVideo(e) || _aspectByDir.containsKey(e.dir)) return;
-    if (e.videos.isNotEmpty) {
-      final path = e.videos.first.path;
-      if (!_probing.contains(path)) {
-        _probing.add(path);
-        final probed = await _probeVideoAspect(path);
-        if (!_aspectByDir.containsKey(e.dir)) {
-          _aspectByDir[e.dir] = probed ?? await _posterAspect(e);
-          if (mounted) setState(() {});
-        }
-        return;
-      }
-    }
-    if (!_aspectByDir.containsKey(e.dir)) {
-      _aspectByDir[e.dir] = await _posterAspect(e);
-      if (mounted) setState(() {});
-    }
-  }
-
-  static final Set<String> _probing = {};
-
-  Future<double?> _probeVideoAspect(String path) async {
-    final p = mk.Player();
-    double? aspect;
-    try {
-      final sub = p.stream.videoParams.listen((v) {
-        final w = v.w ?? 0;
-        final h = v.h ?? 0;
-        if (w > 0 && h > 0) aspect = w / h;
-      });
-      await p.open(mk.Media(path), play: false);
-      final sw = Stopwatch()..start();
-      while (aspect == null && sw.elapsedMilliseconds < 3000) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      await sub.cancel();
-    } catch (_) {
-      // 探测失败：交由封面比例兜底
-    } finally {
-      await p.dispose();
-    }
-    return aspect;
-  }
-
   Future<double> _posterAspect(MediaEntry e) async {
     if (e.images.isEmpty) return 16 / 9;
     try {
@@ -180,6 +134,21 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
       return frame.image.width / frame.image.height;
     } catch (_) {
       return 16 / 9;
+    }
+  }
+
+  // 进页面时直接解析本地视频文件的真实宽高（读 mp4 容器，无需播放），
+  // 解析失败再用封面比例兜底
+  Future<void> _ensureVideoAspect(MediaEntry e) async {
+    if (!_hasVideo(e) || _aspectByDir.containsKey(e.dir)) return;
+    double? aspect;
+    if (e.videos.isNotEmpty) {
+      aspect = await VideoMeta.aspectOf(File(e.videos.first.path));
+    }
+    aspect ??= await _posterAspect(e);
+    if (!_aspectByDir.containsKey(e.dir)) {
+      _aspectByDir[e.dir] = aspect;
+      if (mounted) setState(() {});
     }
   }
 
