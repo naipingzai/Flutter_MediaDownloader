@@ -104,8 +104,12 @@ jobs:
   ios:
     name: iOS (unsigned ipa)
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: subosito/flutter-action@v2
         with:
@@ -131,6 +135,16 @@ jobs:
           name: ios_build_log
           path: ios_build.log
           if-no-files-found: ignore
+
+      - name: 推送构建日志到 logs/ios 分支
+        if: failure()
+        run: |
+          git config user.name "ci-log"
+          git config user.email "ci@noreply"
+          git checkout -B logs/ios
+          git add ios_build.log
+          git commit -m "iOS 构建日志 (${GITHUB_RUN_ID})" || true
+          git push -f origin logs/ios
 
       - name: 打包未签名 ipa
         run: |
