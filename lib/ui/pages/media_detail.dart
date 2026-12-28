@@ -624,13 +624,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
-        if (e.desc.isNotEmpty || e.history.note.isNotEmpty) ...[
+        if (e.desc.isNotEmpty) ...[
           _sectionHeader(context, e, 'desc', '动态描述'),
           if (showDesc)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
-                e.desc.isNotEmpty ? e.desc : e.history.note,
+                e.desc,
                 style: const TextStyle(fontSize: 13, height: 1.4),
               ),
             ),

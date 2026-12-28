@@ -256,6 +256,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             e.authorSecUid = author['sec_uid'] as String? ?? '';
           }
         }
+        // 无 info.json（如“本地已存在”直接补记的作品）：用下载记录里的描述兜底
+        if (e.desc.isEmpty) e.desc = h.desc;
         e.comments = [
           for (final c in ((raw['comments'] as List?) ?? []))
             Comment.fromJson((c as Map).cast<String, dynamic>()),
