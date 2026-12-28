@@ -79,6 +79,11 @@ class MediaDlCore {
 
   static void load() {
     if (_instance != null) return;
+    if (Platform.isIOS) {
+      // iOS：核心源码经 CocoaPods 静态编译进主二进制，符号从进程空间解析
+      _instance = MediaDlCore._(DynamicLibrary.process());
+      return;
+    }
     final exeDir = File(Platform.resolvedExecutable).parent.path;
     final libName = Platform.isWindows ? 'mediadl.dll' : 'libmediadl.so';
     final candidates = <String>[
