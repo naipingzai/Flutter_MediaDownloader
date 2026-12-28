@@ -129,9 +129,9 @@ class _DownloadsViewState extends State<DownloadsView> {
     );
     final configButton = CompositedTransformTarget(
       link: _configPopup.link,
-      child: AppBarCharButton(
+      child: IconButton(
         key: _configButtonKey,
-        label: '配',
+        icon: const Icon(Icons.miscellaneous_services_outlined),
         tooltip: '下载配置',
         onPressed: _toggleConfig,
       ),

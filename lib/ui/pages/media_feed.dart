@@ -271,13 +271,10 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               bottom: false,
               child: Row(
                 children: [
-                  TextButton(
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    tooltip: '返回',
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('返',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white)),
                   ),
                   const Spacer(),
                   Text(
@@ -286,8 +283,9 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
                   ),
                   const Spacer(),
                   // 顺序模式单字圆框：随 = 随机 / 顺 = 默认（最新优先）
-                  CharBadgeButton(
-                    label: random ? '随' : '顺',
+                  IconButton(
+                    icon: Icon(random ? Icons.shuffle : Icons.sort,
+                        color: Colors.white),
                     tooltip: random ? '当前随机（点击切换默认顺序）' : '当前默认（点击切换随机）',
                     onPressed: _toggleOrder,
                   ),
@@ -417,30 +415,24 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
               ),
               const SizedBox(width: 8),
               _roundAction(
-                icon: Text('藏',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: _isFav(e) ? scheme.primary : Colors.white)),
+                icon: Icon(
+                  _isFav(e) ? Icons.favorite : Icons.favorite_border,
+                  size: 20,
+                  color: _isFav(e) ? scheme.primary : Colors.white,
+                ),
                 onTap: _toggleFav,
               ),
               const SizedBox(width: 10),
               _roundAction(
-                icon: const Text('删',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
+                icon: const Icon(Icons.delete_outline,
+                    size: 20, color: Colors.white),
                 onTap: () => _deleteCurrent(e),
               ),
               const SizedBox(width: 8),
               if (widget.allowDetail)
                 _roundAction(
-                  icon: const Text('详',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
+                  icon: const Icon(Icons.article,
+                      size: 20, color: Colors.white),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(

@@ -657,7 +657,7 @@ class _FuncViewState extends State<FuncView> {
                   ),
                 ),
                 icon: Icon(
-                  _platformPopup.isOpen ? Icons.close : Icons.swap_horiz,
+                  _platformPopup.isOpen ? Icons.close : Icons.change_circle_outlined,
                   size: 16,
                 ),
                 label: Text(

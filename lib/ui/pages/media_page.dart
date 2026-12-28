@@ -336,8 +336,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         centerTitle: false,
         leading: g == null
             ? null
-            : AppBarCharButton(
-                label: '返',
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
                 tooltip: '返回作者列表',
                 onPressed: () => setState(() => _selectedAuthor = null),
               ),
@@ -359,40 +359,40 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             background: scheme.primary.withValues(alpha: .15),
             foreground: scheme.primary,
           ),
-          AppBarCharButton(
-            label: '藏',
+          IconButton(
+            icon: Icon(_favOnly ? Icons.favorite : Icons.favorite_border),
             color: _favOnly ? scheme.primary : null,
             tooltip: _favOnly ? '显示全部' : '只看收藏',
             onPressed: () => setState(() => _favOnly = !_favOnly),
           ),
           if (g != null) ...[
-            AppBarCharButton(
-              label: '链',
+            IconButton(
+              icon: const Icon(Icons.link),
               tooltip: '复制该作者全部作品链接',
               onPressed: () => _copyLinks(g.entries),
             ),
-            AppBarCharButton(
-              label: '删',
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: '删除该作者全部文件',
               onPressed: () => _deleteAuthor(context, g),
             ),
           ] else if (_groups.isNotEmpty) ...[
-            AppBarCharButton(
-              label: '链',
+            IconButton(
+              icon: const Icon(Icons.link),
               tooltip: '复制全部作品链接',
               onPressed: _copyAllLinks,
             ),
-            AppBarCharButton(
-              label: '删',
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: '删除全部文件',
               onPressed: () => _deleteAll(context),
             ),
           ],
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: AppBarCharButton(
-              label: '刷',
-              onPressed: _scanning ? null : _scan,
+            child: AppBarAction(
+              icon: Icons.refresh,
+              onTap: _scanning ? null : _scan,
             ),
           ),
         ],

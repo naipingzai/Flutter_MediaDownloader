@@ -30,14 +30,14 @@ void main() {
     // 切到下载进度（rail 图标）：配置按钮存在（图标化），配置区默认收起
     await tester.tap(find.byIcon(Icons.download_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('配'), findsOneWidget);
+    expect(find.byIcon(Icons.miscellaneous_services_outlined), findsOneWidget);
     expect(find.text('文件线程'), findsNothing);
     // 点「下载配置」图标 → 按钮附近弹小窗（含并发配置）
-    await tester.tap(find.text('配'));
+    await tester.tap(find.byIcon(Icons.miscellaneous_services_outlined));
     await tester.pumpAndSettle();
     expect(find.text('文件线程'), findsOneWidget);
     // 再点一次（弹窗拦截层关闭小窗）
-    await tester.tap(find.text('配'), warnIfMissed: false);
+    await tester.tap(find.byIcon(Icons.miscellaneous_services_outlined), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('文件线程'), findsNothing);
 
@@ -112,7 +112,7 @@ void main() {
         reason: '三个按钮应均匀分开');
     expect((b.width - a.width).abs(), lessThan(1.0), reason: '按钮应等宽');
     // 配置按钮（图标）在标题行（AppBar）右上
-    final cfg = tester.getRect(find.text('配'));
+    final cfg = tester.getRect(find.byIcon(Icons.miscellaneous_services_outlined));
     expect(cfg.top, lessThan(a.top), reason: '下载配置应在标题行（AppBar）');
     expect(cfg.left, greaterThan(250), reason: '下载配置应靠窗口右侧');
   });

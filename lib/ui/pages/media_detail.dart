@@ -116,8 +116,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
       appBar: AppBar(
         backgroundColor: scheme.surface,
         centerTitle: false,
-        leading: AppBarCharButton(
-          label: '返',
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('${e.total} 个媒体', style: const TextStyle(fontSize: 15)),
@@ -134,13 +134,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
               background: scheme.primary.withValues(alpha: .15),
               foreground: scheme.primary,
             ),
-          AppBarCharButton(
-            label: '删',
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
             tooltip: '删除该动态',
             onPressed: _deleteEntry,
           ),
-          AppBarCharButton(
-            label: '链',
+          IconButton(
+            icon: const Icon(Icons.link),
             tooltip: '复制作品链接',
             onPressed: () {
               final link = widget.entry.workUrl;
@@ -152,8 +152,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
               showToast(context, '作品链接已复制');
             },
           ),
-          AppBarCharButton(
-            label: '目',
+          IconButton(
+            icon: const Icon(Icons.folder_open),
             tooltip: '打开所在目录',
             onPressed: () async {
               final ok = await revealInFileManager(e.dir);

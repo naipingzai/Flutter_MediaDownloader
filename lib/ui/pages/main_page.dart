@@ -279,7 +279,7 @@ class _MainPageState extends State<MainPage> {
                 label: '下载记录',
                 index: Dest.history.index),
             _dockItem(context,
-                icon: Icons.collections,
+                icon: Icons.perm_media_outlined,
                 label: '媒体库',
                 index: Dest.media.index),
           ],

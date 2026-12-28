@@ -61,7 +61,7 @@ void main() {
     await tester.pumpWidget(const MediaDownloaderApp());
     await tester.pumpAndSettle();
     // 首页平台按钮显示当前平台名（B站），点击弹出平台选择
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.tap(find.byIcon(Icons.change_circle_outlined));
     await tester.pumpAndSettle();
     expect(find.text('短剧'), findsOneWidget, reason: '平台面板应打开');
     expectInWindow(tester, find.text('短剧'), const Size(1280, 900),
@@ -111,7 +111,7 @@ void main() {
     await tester.pumpWidget(const MediaDownloaderApp());
     await tester.pumpAndSettle();
     // 平台切换按钮（显示当前平台名）→ 单列选择弹窗
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.tap(find.byIcon(Icons.change_circle_outlined));
     await tester.pumpAndSettle();
     expect(find.text('短剧'), findsOneWidget, reason: '平台选择弹窗应打开');
     expectInWindow(tester, find.text('短剧'), const Size(400, 800),
