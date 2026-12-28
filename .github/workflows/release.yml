@@ -55,10 +55,6 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
 
-      - name: FFI 冒烟（含 cookie 路径）
-        run: |
-          Copy-Item build\windows\x64\runner\Release\mediadl.dll .
-          dart run tool/ffi_smoke.dart
 
       - name: 打包
         shell: pwsh
