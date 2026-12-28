@@ -37,6 +37,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   File? _activeMedia; // 当前加载到播放器的文件
   bool _isAudioActive = false;
   final Map<String, Future<double>> _posterAspectCache = {};
+  final Map<String, double> _videoAspectByPath = {};
+  final Set<String> _probingPaths = {};
   int _currentEp = 0; // 当前选中的集数（多集视频）
 
   bool _controlsVisible = true;
@@ -67,13 +69,47 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void initState() {
     super.initState();
     _player = mk.Player();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _pokeControls());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pokeControls();
+      _probeVideoAspect();
+    });
     _videoController = mkv.VideoController(
       _player,
       configuration: const mkv.VideoControllerConfiguration(
         enableHardwareAcceleration: true,
       ),
     );
+  }
+
+  // 进页面时直接解析本地视频文件的真实宽高（暂停加载即可拿到参数，无需播放）
+  Future<void> _probeVideoAspect() async {
+    final videos = widget.entry.videos;
+    if (videos.isEmpty) return;
+    final path = videos[_currentEp.clamp(0, videos.length - 1)].path;
+    if (_videoAspectByPath.containsKey(path) ||
+        _probingPaths.contains(path)) {
+      return;
+    }
+    _probingPaths.add(path);
+    final p = mk.Player();
+    try {
+      final aspect = await p.stream.videoParams
+          .map((v) {
+            final w = v.w ?? 0;
+            final h = v.h ?? 0;
+            return (w > 0 && h > 0) ? w / h : 0.0;
+          })
+          .firstWhere((a) => a > 0, orElse: () => 0.0)
+          .timeout(const Duration(seconds: 3));
+      if (aspect > 0) {
+        _videoAspectByPath[path] = aspect;
+        if (mounted) setState(() {});
+      }
+    } catch (_) {
+      // 探测失败：交由封面比例兜底
+    } finally {
+      await p.dispose();
+    }
   }
 
   @override
@@ -237,23 +273,36 @@ class _PostDetailPageState extends State<PostDetailPage> {
   ) {
     final poster = e.images.isNotEmpty ? e.images.first : null;
     if (active) {
+      // 播放参数到达前按封面比例撑区域，参数到达后无缝接管，避免进入/播放时跳变
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _toggleVideoControls,
-        child: StreamBuilder<mk.VideoParams>(
-          stream: _player.stream.videoParams,
-          builder: (context, snap) {
-            final w = snap.data?.w ?? 0;
-            final h = snap.data?.h ?? 0;
-            final aspect = (w > 0 && h > 0) ? w / h : 16 / 9;
-            return _videoBox(
-              context,
-              areaWidth: areaWidth,
-              aspect: aspect,
-              child: mkv.Video(
-                controller: _videoController,
-                controls: mkv.NoVideoControls,
-              ),
+        child: FutureBuilder<double>(
+          future: poster == null ? null : _imageAspectFuture(poster),
+          builder: (context, posterSnap) {
+            final posterAspect = posterSnap.data;
+            return StreamBuilder<mk.VideoParams>(
+              stream: _player.stream.videoParams,
+              builder: (context, snap) {
+                final w = snap.data?.w ?? 0;
+                final h = snap.data?.h ?? 0;
+                final hasParams = w > 0 && h > 0;
+                final aspect = hasParams
+                    ? w / h
+                    : (_videoAspectByPath[v.path] ??
+                        posterAspect ??
+                        16 / 9);
+                return _videoBox(
+                  context,
+                  areaWidth: areaWidth,
+                  aspect: aspect,
+                  child: mkv.Video(
+                    controller: _videoController,
+                    controls: mkv.NoVideoControls,
+                    fit: BoxFit.contain,
+                  ),
+                );
+              },
             );
           },
         ),

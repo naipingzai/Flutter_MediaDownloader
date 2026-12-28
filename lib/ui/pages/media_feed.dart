@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'dart:io';
 
 import 'package:flutter/gestures.dart'
@@ -90,6 +91,7 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
     );
     _favs.addAll(Storage.instance.loadFavorites());
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureVideoAspect(_activeEntry);
       _playCurrent();
       _pokeControls(); // 首帧显示控制条并启动自动隐藏计时
     });
@@ -120,8 +122,73 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
     }
   }
 
+  // 进页面时直接解析本地视频文件的真实宽高（media_kit 暂停加载即可拿到参数，无需播放），
+  // 解析失败再用封面比例兜底
+  Future<void> _ensureVideoAspect(MediaEntry e) async {
+    if (!_hasVideo(e) || _aspectByDir.containsKey(e.dir)) return;
+    if (e.videos.isNotEmpty) {
+      final path = e.videos.first.path;
+      if (!_probing.contains(path)) {
+        _probing.add(path);
+        final probed = await _probeVideoAspect(path);
+        if (!_aspectByDir.containsKey(e.dir)) {
+          _aspectByDir[e.dir] = probed ?? await _posterAspect(e);
+          if (mounted) setState(() {});
+        }
+        return;
+      }
+    }
+    if (!_aspectByDir.containsKey(e.dir)) {
+      _aspectByDir[e.dir] = await _posterAspect(e);
+      if (mounted) setState(() {});
+    }
+  }
+
+  static final Set<String> _probing = {};
+
+  Future<double?> _probeVideoAspect(String path) async {
+    final p = mk.Player();
+    double? aspect;
+    try {
+      final sub = p.stream.videoParams.listen((v) {
+        final w = v.w ?? 0;
+        final h = v.h ?? 0;
+        if (w > 0 && h > 0) aspect = w / h;
+      });
+      await p.open(mk.Media(path), play: false);
+      final sw = Stopwatch()..start();
+      while (aspect == null && sw.elapsedMilliseconds < 3000) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await sub.cancel();
+    } catch (_) {
+      // 探测失败：交由封面比例兜底
+    } finally {
+      await p.dispose();
+    }
+    return aspect;
+  }
+
+  Future<double> _posterAspect(MediaEntry e) async {
+    if (e.images.isEmpty) return 16 / 9;
+    try {
+      final codec = await ui.instantiateImageCodec(
+        await File(e.images.first.path).readAsBytes(),
+        targetWidth: 64,
+      );
+      final frame = await codec.getNextFrame();
+      return frame.image.width / frame.image.height;
+    } catch (_) {
+      return 16 / 9;
+    }
+  }
+
+  MediaEntry get _activeEntry =>
+      _entries[_index.clamp(0, _entries.length - 1)];
+
   void _onPageChanged(int i) {
     setState(() => _index = i);
+    _ensureVideoAspect(_activeEntry);
     _playCurrent();
     _pokeControls(); // 换到新视频：重新显示控制条并计时
     _precacheAround(i);
@@ -469,11 +536,11 @@ class _MediaFeedPageState extends State<MediaFeedPage> {
     if (_hasVideo(e)) {
       if (!active) {
         final poster = e.images.isNotEmpty ? e.images.first : null;
-        final aspect = _aspectByDir[e.dir];
+        final aspect = _aspectByDir[e.dir] ?? 16 / 9;
         final screenAspect =
             MediaQuery.sizeOf(context).width /
             MediaQuery.sizeOf(context).height;
-        final fillCover = aspect == null || aspect <= screenAspect;
+        final fillCover = aspect <= screenAspect;
         return Positioned.fill(
           child: Stack(
             fit: StackFit.expand,
