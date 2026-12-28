@@ -352,12 +352,10 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                     fontWeight: FontWeight.w600,
                     color: scheme.primary)),
         actions: [
-          CharBadgeButton(
-            label: '流',
+          IconButton(
+            icon: const Icon(Icons.view_stream),
             tooltip: '动态模式（上下滑动浏览）',
             onPressed: _openFeed,
-            background: scheme.primary.withValues(alpha: .15),
-            foreground: scheme.primary,
           ),
           IconButton(
             icon: Icon(_favOnly ? Icons.favorite : Icons.favorite_border),

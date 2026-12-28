@@ -215,7 +215,7 @@ class _MainPageState extends State<MainPage> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: AppBarAction(
-              icon: Icons.clear_all,
+              icon: Icons.playlist_remove,
               onTap: _clearHistoryConfirm,
             ),
           ),

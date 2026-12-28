@@ -123,16 +123,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
         title: Text('${e.total} 个媒体', style: const TextStyle(fontSize: 15)),
         actions: [
           if (widget.allowFeed)
-            CharBadgeButton(
-              label: '流',
+            IconButton(
+              icon: const Icon(Icons.view_stream),
               tooltip: '瀑布流显示',
               onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
                       builder: (_) => MediaFeedPage(
                           entries: [widget.entry], allowDetail: false))),
-              background: scheme.primary.withValues(alpha: .15),
-              foreground: scheme.primary,
             ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
