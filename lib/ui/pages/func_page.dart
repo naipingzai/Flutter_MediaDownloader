@@ -470,7 +470,8 @@ class _FuncViewState extends State<FuncView> {
         ],
       ),
 
-      body: ListView.builder(
+      body: BackdropGroup(
+        child: ListView.builder(
         controller: _scrollCtrl,
         padding: EdgeInsets.fromLTRB(
             16,
@@ -646,6 +647,7 @@ class _FuncViewState extends State<FuncView> {
             ],
           );
         },
+      ),
       ),
     );
   }

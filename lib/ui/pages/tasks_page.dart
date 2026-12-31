@@ -225,7 +225,8 @@ class _TaskListViewState extends State<TaskListView> {
     }
     final headerCount = hasHeader ? 1 : 0;
     final count = headerCount + tasks.length + items.length;
-    return AppScrollbar(
+    return BackdropGroup(
+      child: AppScrollbar(
       controller: _scrollCtrl,
       child: ListView.builder(
         controller: _scrollCtrl,
@@ -271,6 +272,7 @@ class _TaskListViewState extends State<TaskListView> {
             ),
           );
         },
+      ),
       ),
     );
   }

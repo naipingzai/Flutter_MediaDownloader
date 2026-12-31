@@ -291,7 +291,8 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: NoGlass.mediaBackground,
-      body: Stack(
+      body: BackdropGroup(
+        child: Stack(
         fit: StackFit.expand,
         children: [
           Listener(
@@ -356,6 +357,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
             ),
           ),
         ],
+      ),
       ),
     );
   }

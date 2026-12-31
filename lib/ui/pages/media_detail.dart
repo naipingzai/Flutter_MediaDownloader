@@ -833,7 +833,8 @@ class _PostDetailPageState extends State<PostDetailPage>
     final showComments = !s.detailHidden(platform, 'comments');
     final showLinks = !s.detailHidden(platform, 'links');
     final linksEmpty = e.authorUrl.isEmpty && widget.entry.workUrl.isEmpty;
-    return ListView(
+    return BackdropGroup(
+      child: ListView(
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -938,6 +939,7 @@ class _PostDetailPageState extends State<PostDetailPage>
           ),
         ],
       ],
+      ),
     );
   }
 
@@ -1272,7 +1274,8 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: NoGlass.mediaBackground,
-      body: Stack(
+      body: BackdropGroup(
+        child: Stack(
         fit: StackFit.expand,
         children: [
           // 背景固定在 PageView 下层，随当前页切换，与瀑布流保持一致
@@ -1351,6 +1354,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

@@ -113,7 +113,8 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
         }
       },
       label: '正在更新后台保活',
-      // 系统权限弹窗时长不可控，不能加超时兜底
+      // 系统权限弹窗自带反馈且时长不可控：不弹进度框，避免闪一下/与系统弹窗叠加
+      showDelay: null,
       timeout: null,
     );
     if (!mounted) return;
@@ -203,7 +204,8 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bgIndex = _s.background.clamp(0, BackgroundPreset.colors.length - 1);
-    return ListView(
+    return BackdropGroup(
+      child: ListView(
       controller: _scrollCtrl,
       padding: EdgeInsets.fromLTRB(
           16,
@@ -467,6 +469,7 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
           ),
         ]),
       ],
+      ),
     );
   }
 

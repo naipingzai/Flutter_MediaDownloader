@@ -1,8 +1,9 @@
+import 'dart:ui' as ui show ColorFilter, ImageFilter;
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 import '../../core/task_manager.dart';
-import '../background.dart';
 
 const int kGlassTransparency = 80; // 液态玻璃透明度固定 80（0 不透明 ~ 100 完全透明）
 const double kGlassRadius = 20;
@@ -91,6 +92,30 @@ class GlassSpec {
           .withValues(alpha: borderAlpha * factor);
 }
 
+const List<double> _kPickColorMatrix = <double>[
+  0.921, 0.072, 0.007, 0, 0,
+  0.021, 0.972, 0.007, 0, 0,
+  0.021, 0.072, 0.907, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
+final ui.ColorFilter _kPickColorFilter =
+    ui.ColorFilter.matrix(_kPickColorMatrix);
+
+class _GlassNest extends InheritedWidget {
+  const _GlassNest({required this.blurring, required super.child});
+
+  final bool blurring;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GlassNest>()?.blurring ??
+      false;
+
+  @override
+  bool updateShouldNotify(_GlassNest oldWidget) =>
+      oldWidget.blurring != blurring;
+}
+
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -118,35 +143,46 @@ class GlassSurface extends StatelessWidget {
     final factor = enabled ? 1.0 : kGlassDisabledStrength;
     final borderRadius = glassShapeRadius(shape);
     final pick = spec.colorPick && tintColor == null;
-    final neutral = tintColor ?? spec.neutralTint;
-    // 取色模式用当前应用背景色近似玻璃后方颜色，避免逐帧读取背景
-    final tint = pick
-        ? Color.lerp(neutral, MediaBackdrop.bgColor, 0.35)!
-        : neutral;
-    // 不使用 BackdropFilter：每个玻璃组件每帧都做 saveLayer 模糊会在列表滚动时
-    // 把 CPU/GPU 打满。这里用半透明渐变 + 边框模拟玻璃高光，绘制成本恒定。
-    final fill = tint.withValues(alpha: (spec.fillAlpha * factor).clamp(0.0, 1.0));
-    final highlight = Colors.white.withValues(
-      alpha: ((spec.darkBg ? .10 : .22) * factor).clamp(0.0, 1.0),
-    );
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color.alphaBlend(highlight, fill), fill],
-          ),
-          border: border
-              ? Border.all(
-                  color: spec.borderColor(scheme, factor: factor), width: 1)
-              : null,
-        ),
-        child: child,
+    final tint = tintColor ?? spec.neutralTint;
+    final ancestorBlurs = _GlassNest.of(context);
+    final canBlur = blur && !ancestorBlurs && spec.blurSigma > 0.01;
+    Widget body = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        color: pick ? null : tint.withValues(alpha: spec.fillAlpha * factor),
+        border: border
+            ? Border.all(
+                color: spec.borderColor(scheme, factor: factor), width: 1)
+            : null,
       ),
+      child: child,
+    );
+    if (pick) {
+      final filter = canBlur
+          ? ui.ImageFilter.compose(
+              outer: _kPickColorFilter,
+              inner: ui.ImageFilter.blur(
+                sigmaX: spec.blurSigma,
+                sigmaY: spec.blurSigma,
+              ),
+            )
+          : _kPickColorFilter;
+      // 同一 BackdropGroup 内多个玻璃共享一次背景模糊，既保留真实液态玻璃
+      // 取色/模糊观感，又避免列表里每个卡片各做一次 saveLayer 模糊
+      body = BackdropFilter.grouped(filter: filter, child: body);
+    } else if (canBlur) {
+      body = BackdropFilter.grouped(
+        filter: ui.ImageFilter.blur(
+          sigmaX: spec.blurSigma,
+          sigmaY: spec.blurSigma,
+        ),
+        child: body,
+      );
+    }
+    return _GlassNest(
+      blurring: ancestorBlurs || canBlur,
+      child: ClipRRect(borderRadius: borderRadius, child: body),
     );
   }
 }

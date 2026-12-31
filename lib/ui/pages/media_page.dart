@@ -613,7 +613,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     final cols = TaskManager.instance.settings.mediaLibraryColumns.clamp(2, 5);
     return Stack(
       children: [
-        RefreshIndicator(
+        BackdropGroup(
+          child: RefreshIndicator(
           onRefresh: () => _scan(force: true),
           child: AppScrollbar(
             controller: _worksCtrl,
@@ -647,6 +648,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                     ),
                   ),
           ),
+        ),
         ),
         Positioned(
           left: 20,
@@ -708,7 +710,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     final groups = _visibleGroups;
     if (groups.isEmpty) return const SizedBox.shrink();
     final cols = TaskManager.instance.settings.mediaLibraryColumns.clamp(2, 5);
-    return RefreshIndicator(
+    return BackdropGroup(
+      child: RefreshIndicator(
       onRefresh: () => _scan(force: true),
       child: AppScrollbar(
         controller: _authorsCtrl,
@@ -745,6 +748,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                       onTap: () => _openAuthor(groups[i].key)),
                 ),
               ),
+      ),
       ),
     );
   }

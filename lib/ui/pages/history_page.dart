@@ -147,22 +147,24 @@ class _HistoryListViewState extends State<HistoryListView> {
     }
     final items = _items;
     if (items.isEmpty) return const SizedBox.shrink();
-    return AppScrollbar(
-      controller: _scrollCtrl,
-      child: ListView.builder(
+    return BackdropGroup(
+      child: AppScrollbar(
         controller: _scrollCtrl,
-        padding: EdgeInsets.fromLTRB(
-            16,
-            kToolbarHeight + PageInset.topOf(context),
-            16,
-            12 + DockSpace.of(context)),
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _historyCard(context, items[i]),
-          );
-        },
+        child: ListView.builder(
+          controller: _scrollCtrl,
+          padding: EdgeInsets.fromLTRB(
+              16,
+              kToolbarHeight + PageInset.topOf(context),
+              16,
+              12 + DockSpace.of(context)),
+          itemCount: items.length,
+          itemBuilder: (context, i) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _historyCard(context, items[i]),
+            );
+          },
+        ),
       ),
     );
   }

@@ -54,12 +54,12 @@ lib/ui/
 
 | 原则 | 规则 |
 |---|---|
-| 中性玻璃 | 玻璃层使用低透明度填充 + 1px 描边 + 轻微左上高光，不使用运行时 `BackdropFilter` 模糊，保证列表滚动与切页流畅 |
-| 中性底色模式 | 由设置页「外观 → 玻璃取色」控制，默认关闭；关闭时按背景明暗使用白/黑 tint，开启时用当前应用背景色近似取色 |
+| 中性玻璃 | 玻璃层只使用中性 `BackdropFilter.grouped` 模糊 + 低透明度填充 + 1px 描边，不使用渐变或顶部高光；滚动列表内包一层 `BackdropGroup` 让多个玻璃共享同一次背景模糊 |
+| 中性底色模式 | 由设置页「外观 → 玻璃取色」控制，默认关闭；关闭时按背景明暗使用白/黑 tint，开启时从玻璃后方内容取色 |
 | 彩色强调 | 仅来自下方内容或主色/危险色（按钮 tint、文字、选中态）；显式 `tintColor` 在两种模式下保持不变 |
 | 透明度固定 | `kGlassTransparency = 80`（0 不透明 ~ 100 完全透明），不提供设置项，所有玻璃组件共用 |
 | 无外阴影 | 透明玻璃外层不允许 `BoxShadow`；仅底部 dock 选中指示框允许外阴影 |
-| 参数统一 | 所有正常玻璃表面共用同一组填充 alpha 与描边 alpha；仅禁用态按 `kGlassDisabledStrength` 降低 |
+| 参数统一 | 所有正常玻璃表面共用同一组填充 alpha、模糊 sigma 与描边 alpha；仅禁用态按 `kGlassDisabledStrength` 降低 |
 | 形态统一 | `GlassSurface` 只通过 `GlassShape` 配置形状：`panel` / `pill` / `thumb` / `inner`，页面不得直接传圆角或透明度 |
 | 深色背景 | 背景图平均亮度（无图时取背景色预设亮度）< 0.45 时切换深色主题（surface / 卡片 / 文字 / 描边 / 错误色），中性玻璃同步使用黑色 tint |
 | 媒体画面 | 图片、视频画面保持不透明或纯黑底；深色媒体场景显式传黑色 tint，不受背景预设影响 |
@@ -73,7 +73,7 @@ lib/ui/
 | 字段 | 公式 / 来源（`op = 0.2`） | 值 | 说明 |
 |---|---|---|---|
 | `opacity` | `1 - kGlassTransparency / 100` | `0.2` | 不透明度系数 |
-| `blurSigma` | `op * 12` | `2.4` | 保留字段，不再用于运行时模糊 |
+| `blurSigma` | `op * 12` | `2.4` | `BackdropFilter` 高斯模糊 sigma |
 | `fillAlpha` | `clamp(op * 0.80, 0, 1)` | `0.16` | 玻璃纯色填充 alpha |
 | `borderAlpha` | `clamp(op * 0.65, 0, 1)` | `0.13` | 1px 描边 alpha |
 | `borderColor` | `Color.lerp(白, outlineVariant, 0.55) + borderAlpha` | — | 浅底/深底均可辨识的描边色 |
@@ -83,10 +83,10 @@ lib/ui/
 
 约定：
 
-- 正常玻璃组件（按钮 / 图标 / 工具栏 / 标题 / 卡片 / 弹层 / 弹窗 / Toast / 底部 dock / 预览条 / 控制条）使用相同 `fillAlpha`、`borderAlpha`。
+- 正常玻璃组件（按钮 / 图标 / 工具栏 / 标题 / 卡片 / 弹层 / 弹窗 / Toast / 底部 dock / 预览条 / 控制条）使用相同 `fillAlpha`、`blurSigma`、`borderAlpha`。
 - 禁用态 `GlassSurface(enabled: false)` 按 `kGlassDisabledStrength = 0.45` 同比降低填充与描边，图标 38% alpha。
 - 取色模式关闭时：浅色背景用白色 tint，深色背景用黑色 tint。
-- 取色模式开启时：中性玻璃 tint 用当前应用背景色与白/黑中性色混合近似，不实时采样后方像素。
+- 取色模式开启时：中性玻璃去掉黑/白纯色填充，由 `BackdropFilter` 对玻璃正后方的真实像素做模糊与轻度去饱和，颜色跟随该位置内容变化。
 
 ## 3. 令牌（lib/ui/glass/glass.dart）
 
@@ -157,10 +157,10 @@ lib/ui/
 
 | 项 | 说明 |
 |---|---|
-| 结构 | `ClipRRect(borderRadius)` → `Container`（低透明度渐变填充 + 左上高光 + 1px `GlassSpec.borderColor` 描边），不做运行时背景模糊 |
-| 禁止 | 外层禁止 `BoxShadow`；禁止手写玻璃 alpha / 模糊值；列表与滚动区域禁止使用 `BackdropFilter` |
+| 结构 | `ClipRRect(borderRadius)` → `BackdropFilter.grouped` → `Container`（纯色半透明填充 + 1px `GlassSpec.borderColor` 描边） |
+| 禁止 | 不使用 `LinearGradient` 填充或高光线；外层禁止 `BoxShadow`；禁止手写玻璃 alpha / 模糊值 |
 | 紧约束 | 如 `Expanded` 槽位，玻璃底铺满整个可用区域，缩放动画以玻璃区域中心为原点 |
-| 取色开启 | `tintColor == null` 时用当前应用背景色近似 tint；显式 `tintColor` 时保持指定颜色 |
+| 取色开启 | `tintColor == null` 时去掉纯色填充，`BackdropFilter` 对后方像素做模糊 + 轻度去饱和；显式 `tintColor` 与 `blur: false` 时跳过模糊，仅应用取色滤镜 |
 
 参数：
 
@@ -171,7 +171,7 @@ lib/ui/
 | `enabled` | `true` | 关闭时按 `kGlassDisabledStrength` 降低填充与描边 |
 | `padding` | `null` | 内边距 |
 | `border` | `true` | 1px 描边 |
-| `blur` | `true` | 兼容保留参数，当前不做运行时背景模糊 |
+| `blur` | `true` | 是否应用背景模糊；嵌套在已启用模糊的 `GlassSurface` 内时自动跳过模糊，只保留填充与描边 |
 
 ### 4.2 GlassTap（按压交互）
 
@@ -368,7 +368,7 @@ lib/ui/
 | `NoGlass.badge` / `NoGlass.countBadge` | 状态徽标与数量角标 |
 | `NoGlass.colorSwatch` | 背景色预设色块 |
 | `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明高亮点击区域 |
-| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体低清拉伸暗化背景、全屏媒体底色 |
+| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体模糊暗化背景、全屏媒体底色 |
 | `NoGlass.circle` | 圆形非玻璃底色（如作者头像底） |
 
 使用规则：文字状态、数量角标、平台品牌色、背景色预设、图片/视频画面、封面与头像占位、媒体瓦片、可读性遮罩统一走 `NoGlass`；玻璃横幅 / 选中项 / 输入框统一走 `GlassSurface`。
@@ -458,7 +458,7 @@ lib/ui/
 
 | 顺序 | 分组 | 配置项 |
 |---|---|---|
-| 1 | 外观 | 背景（预设色块 + 选择/更换/清除图片合并为一个设置块：选择色块会清除图片，选择图片会覆盖底色并取消色块选中）、玻璃取色（`GlassSwitch`，关闭=黑白玻璃底，开启=用当前背景色近似取色） |
+| 1 | 外观 | 背景（预设色块 + 选择/更换/清除图片合并为一个设置块：选择色块会清除图片，选择图片会覆盖底色并取消色块选中）、玻璃取色（`GlassSwitch`，关闭=黑白玻璃底，开启=跟随后方内容取色） |
 | 2 | 媒体库 | 多列显示列数（2~5）、网格列数（2~8）、网格图片完整显示、全屏图片预览条 |
 | 3 | 通用 | 默认打开平台（弹层选择）、下载进度按钮显示待下载数量 |
 | 4 | 保活 | 前台保活（全平台，`GlassSwitch` + 状态信息）、后台保活（仅 Android `GlassSwitch` + 状态信息；不支持平台显示不支持原因） |
@@ -486,7 +486,7 @@ lib/ui/
   - 单击画面切换纯净显示：背景置黑、隐藏顶部返回/页码与底部预览条，仅保留居中媒体文件；再次单击恢复，系统返回键与顶部返回键退出页面。
   - 顶部 SafeArea：左 `GlassBackButton`（42×42），右页码 `GlassSurface(pill, padding 12/6)` 白色 13 w600。
   - 底部 `GlassPreviewStrip`；点击缩略图按最短路径 `animateToPage` 切换。
-  - 性能：进入页面/切换时预缓存前后页图片（前景 1600 宽、背景 640 宽低清解码），不使用 `ImageFiltered` 全屏高斯模糊。
+  - 性能：进入页面/切换时预缓存前后页图片（前景 1600 宽、模糊背景 640 宽），避免切换时黑屏；玻璃控件共享同一 `BackdropGroup` 减少重复模糊。
 
 ### 5.8 瀑布流（media_feed.dart）
 
@@ -495,7 +495,7 @@ lib/ui/
 
 | 区域 | 内容 |
 |---|---|
-| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（低清图拉伸暗化，无运行时高斯模糊） |
+| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（黑色底 + 当前图高斯模糊暗化） |
 | 前景媒体 | 顶部留白 `56 + safeTop`；底部留白图片 `72 + safeBottom`、视频 `176 + safeBottom`；视频 `mkv.Video` 黑底 `BoxFit.contain`；图片横向 PageView |
 | 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)`，`left/right 24`，`bottom: 72 + safeBottom`，`AnimatedOpacity` 180ms + `IgnorePointer` |
 | 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；左侧头像 32（黑色 0.25 底，点击跳转作者）；中间作者名 13 w600 + 描述 12（可展开 2 行/20 行）；右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)` |
@@ -553,13 +553,13 @@ lib/ui/
   - 各页列表顶部留出状态栏 + AppBar 高度，滚动内容可穿过透明 AppBar 与状态栏区域显示，顶部无闲置空白条。
   - 详情页全屏图片查看器与瀑布流统一使用无限循环 `PageView` 横滑，背景固定随当前页切换。
   - 进入详情页时背景图直接显示，不先闪背景色；设置页「背景」块统一管理预设色与自定义图片。
-  - 弹窗居中、透明遮罩、无整页变暗，面板自身为液态玻璃填充 + 高光 + 描边，点击面板空白处不误关闭。
+  - 弹窗居中、透明遮罩、无整页变暗，面板自身为液态玻璃模糊 + 填充 + 描边，点击面板空白处不误关闭。
   - 设置页分组顺序为：外观 → 媒体库 → 通用 → 保活 → 存储 → 关于。
   - 设置页「保活」显示前台保活与后台保活的状态信息；前台保活支持 Android / iOS / Windows / Linux，后台保活仅 Android（iOS 无后台保活机制，不添加实现）。
   - 设置页「存储」只显示输出目录路径，无多余描述文字。
-  - 玻璃取色关闭时按背景明暗显示白/黑玻璃底；开启时玻璃用应用背景色近似取色。
+  - 玻璃取色关闭时按背景明暗显示白/黑玻璃底；开启时玻璃跟随后方内容取色且不过度鲜艳。
   - 媒体库作者页/作品页切换为横向同步滑动且无重叠。
   - 详情页视频自动显示首帧、底部控制条完整可用、全屏图片无框占满显示；全屏查看单击切换纯净显示（隐藏背景与控制层），再次单击恢复。
   - 首页右上角前台保活按钮可进入纯黑息屏状态，点击屏幕恢复；设置页「保活」分组正确显示前台/后台保活状态。
-  - 全屏图片底部预览条缩略图使用同心圆角（外层 20 / 缩略图框 14 / 内容 10）并带液态玻璃外观，当前项白色玻璃高亮。
+  - 全屏图片底部预览条缩略图使用同心圆角（外层 20 / 缩略图框 14 / 内容 10）并带液态玻璃模糊，当前项白色玻璃高亮。
   - 瀑布流底部头像与操作按钮在同一玻璃条内。
