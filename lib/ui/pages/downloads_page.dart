@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
 import '../../core/task_manager.dart';
+import '../page_nav.dart';
 import 'tasks_page.dart';
 import '../glass/glass_components.dart';
 import '../ui_utils.dart';
@@ -51,8 +52,15 @@ class _DownloadsViewState extends State<DownloadsView> {
     _lastActive = _activeCount;
   }
 
+  bool get _isActive => widget.active && currentDest.value == Dest.progress;
+
+  void _onDestChanged() {
+    if (!_isActive || !mounted) return;
+    setState(() {});
+  }
+
   void _onChanges(void _) {
-    if (!widget.active) return;
+    if (!_isActive) return;
     final failed = _failedCount;
     final pending = TaskManager.instance.pendingCountFor(widget.platform);
     final active = _activeCount;
@@ -68,7 +76,7 @@ class _DownloadsViewState extends State<DownloadsView> {
     _rebuildPending = true;
     Future.delayed(const Duration(milliseconds: 300), () {
       _rebuildPending = false;
-      if (mounted && widget.active) setState(() {});
+      if (mounted && _isActive) setState(() {});
     });
   }
 
@@ -82,6 +90,7 @@ class _DownloadsViewState extends State<DownloadsView> {
     _s = TaskManager.instance.settings;
     _rememberSummary();
     _sub = TaskManager.instance.changes.listen(_onChanges);
+    currentDest.addListener(_onDestChanged);
   }
 
   @override
@@ -95,6 +104,7 @@ class _DownloadsViewState extends State<DownloadsView> {
 
   @override
   void dispose() {
+    currentDest.removeListener(_onDestChanged);
     _sub?.cancel();
     _configPopup.dispose();
     super.dispose();

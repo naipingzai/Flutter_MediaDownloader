@@ -45,16 +45,27 @@ class _HistoryListViewState extends State<HistoryListView> {
     return true;
   }
 
+  bool get _isActive => widget.active && currentDest.value == Dest.history;
+
+  void _onDestChanged() {
+    if (!_isActive) return;
+    if (!_loaded || _lastHistoryStamp != TaskManager.instance.historyStamp) {
+      _lastHistoryStamp = TaskManager.instance.historyStamp;
+      _reload();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _lastHistoryStamp = TaskManager.instance.historyStamp;
-    if (widget.active && !_applyCached(widget.platform)) _reload();
+    currentDest.addListener(_onDestChanged);
+    if (_isActive && !_applyCached(widget.platform)) _reload();
     _sub = TaskManager.instance.changes.listen((_) {
       final stamp = TaskManager.instance.historyStamp;
       if (stamp == _lastHistoryStamp) return;
+      if (!_isActive) return;
       _lastHistoryStamp = stamp;
-      if (!widget.active) return;
       _reloadDebounce?.cancel();
       _reloadDebounce = Timer(const Duration(milliseconds: 250), _reload);
     });
@@ -69,6 +80,7 @@ class _HistoryListViewState extends State<HistoryListView> {
 
   @override
   void dispose() {
+    currentDest.removeListener(_onDestChanged);
     pageTopNotifier.removeListener(_onTopRequest);
     _reloadDebounce?.cancel();
     _sub?.cancel();
@@ -83,7 +95,7 @@ class _HistoryListViewState extends State<HistoryListView> {
       _items = const [];
       _covers = const {};
       _loaded = false;
-      if (widget.active) {
+      if (_isActive) {
         if (_applyCached(widget.platform)) {
           _lastHistoryStamp = TaskManager.instance.historyStamp;
         } else {

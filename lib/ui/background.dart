@@ -176,19 +176,20 @@ class AppBackground extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (image != null)
-              RawImage(
-                image: image,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-              )
-            else
-              NoGlass.surface(
-                color: store.color,
-                radius: 0,
-                borderWidth: 0,
-                child: const SizedBox.expand(),
-              ),
+            RepaintBoundary(
+              child: image != null
+                  ? RawImage(
+                      image: image,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                    )
+                  : NoGlass.surface(
+                      color: store.color,
+                      radius: 0,
+                      borderWidth: 0,
+                      child: const SizedBox.expand(),
+                    ),
+            ),
             child,
           ],
         );

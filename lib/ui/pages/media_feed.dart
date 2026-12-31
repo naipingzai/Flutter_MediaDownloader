@@ -424,6 +424,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                                 width: 32,
                                 height: 32,
                                 fit: BoxFit.cover,
+                                cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
                                 errorBuilder: (_, __, ___) => const Icon(
                                   Icons.person,
                                   size: 18,

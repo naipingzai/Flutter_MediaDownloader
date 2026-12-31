@@ -20,7 +20,7 @@ import '../popups/toast.dart';
 
 class MediaLibraryView extends StatefulWidget {
   const MediaLibraryView(
-      {super.key, required this.platform, required this.active});
+      {super.key, required this.platform, this.active = true});
 
   final String platform;
   final bool active;
@@ -56,6 +56,26 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   List<MediaAuthorGroup>? _visibleCache;
   Map<String, List<MediaEntry>> _sortedCache = {};
 
+  bool get _isActive => widget.active && currentDest.value == Dest.media;
+
+  void _syncAuthorViewFlag() {
+    mediaInAuthorView.value = _isActive && _selectedAuthor != null;
+  }
+
+  void _onDestChanged() {
+    _syncAuthorViewFlag();
+    if (!_isActive) return;
+    if (!_started) {
+      _start();
+      if (mounted) setState(() {});
+      return;
+    }
+    if (_lastCompletedStamp != TaskManager.instance.completedStamp) {
+      _lastCompletedStamp = TaskManager.instance.completedStamp;
+      _scan();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -66,15 +86,17 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     mediaExitAuthorRequest.addListener(_onExitAuthorRequest);
     mediaRescanRequest.addListener(_onRescanRequest);
     mediaAuthorJumpRequest.addListener(_onAuthorJumpRequest);
+    currentDest.addListener(_onDestChanged);
     _lastCompletedStamp = TaskManager.instance.completedStamp;
     _changesSub = TaskManager.instance.changes.listen((_) {
-      if (!_started) return;
+      if (!_started || !_isActive) return;
       if (TaskManager.instance.completedStamp == _lastCompletedStamp) return;
       _lastCompletedStamp = TaskManager.instance.completedStamp;
       _refreshDebounce?.cancel();
       _refreshDebounce = Timer(const Duration(milliseconds: 1500), _scan);
     });
-    if (widget.active) _start();
+    if (_isActive) _start();
+    _syncAuthorViewFlag();
   }
 
   bool _applyCached(String platform) {
@@ -96,12 +118,13 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
 
   void _onRescanRequest() {
     if (!_started) {
-      if (widget.active) {
+      if (_isActive) {
         _start();
         if (mounted) setState(() {});
       }
       return;
     }
+    if (!_isActive) return;
     _scan();
   }
 
@@ -120,7 +143,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   }
 
   void _onExitAuthorRequest() {
-    if (widget.active && _selectedAuthor != null) {
+    if (_isActive && _selectedAuthor != null) {
       _closeAuthor();
     }
     mediaExitAuthorRequest.value = false;
@@ -148,6 +171,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     if (_authorsCtrl.hasClients) _authorsOffset = _authorsCtrl.offset;
     _layerAnimating = true;
     setState(() => _selectedAuthor = key);
+    _syncAuthorViewFlag();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _selectedAuthor != key) {
         _layerAnimating = false;
@@ -171,6 +195,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     _rememberWorksOffset();
     if (!_layerCtrl.hasClients) {
       setState(() => _selectedAuthor = null);
+      _syncAuthorViewFlag();
       return;
     }
     _layerAnimating = true;
@@ -182,6 +207,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     _layerAnimating = false;
     if (!mounted) return;
     setState(() => _selectedAuthor = null);
+    _syncAuthorViewFlag();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (!_authorsCtrl.hasClients) return;
@@ -218,7 +244,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       _invalidateCache();
       if (_layerCtrl.hasClients) _layerCtrl.jumpToPage(0);
       if (!_applyCached(widget.platform)) _loading = true;
-      if (widget.active) _start();
+      if (_isActive) _start();
+      _syncAuthorViewFlag();
     } else if (!old.active && widget.active && !_started) {
       _start();
     }
@@ -226,6 +253,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
 
   @override
   void dispose() {
+    currentDest.removeListener(_onDestChanged);
     _jumpHighlightTimer?.cancel();
     pageTopNotifier.removeListener(_onTopRequest);
     _worksCtrl.removeListener(_rememberWorksOffset);
@@ -269,6 +297,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       _selectedAuthor = g.key;
       _jumpDir = req.outputDir;
     });
+    _syncAuthorViewFlag();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (_layerCtrl.hasClients && (_layerCtrl.page?.round() ?? 0) != 1) {
@@ -342,6 +371,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           if (clearAuthor) _selectedAuthor = null;
           _invalidateCache();
         });
+        if (clearAuthor) _syncAuthorViewFlag();
         if (clearAuthor && _layerCtrl.hasClients) _layerCtrl.jumpToPage(0);
         final pending = _pendingJump;
         if (mounted && pending != null) {
@@ -359,11 +389,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        mediaInAuthorView.value = widget.active && _selectedAuthor != null;
-      }
-    });
     final g = _selectedAuthor == null
         ? null
         : _groups.where((g) => g.key == _selectedAuthor).firstOrNull;
@@ -648,6 +673,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                                 width: 28,
                                 height: 28,
                                 fit: BoxFit.cover,
+                                cacheWidth: (84 * MediaQuery.devicePixelRatioOf(context)).round(),
                                 errorBuilder: (_, __, ___) => Icon(
                                   Icons.person,
                                   size: 16,
@@ -754,7 +780,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
               child: Image.file(
                 File(g.avatar),
                 fit: BoxFit.cover,
-                cacheWidth: (240 * dpr).round(),
+                cacheWidth: (180 * dpr).round(),
                 errorBuilder: (_, __, ___) => _avatarBoxFallback(context),
               ),
             )
@@ -774,7 +800,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
               child: Image.file(
                 cover,
                 fit: BoxFit.cover,
-                cacheWidth: (280 * dpr).round(),
+                cacheWidth: (200 * dpr).round(),
                 errorBuilder: (_, __, ___) => _coverFallback(context),
               ),
             )
@@ -1080,6 +1106,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     if (!context.mounted) return;
     showToast(context, '已删除「${g.name}」的全部文件');
     setState(() => _selectedAuthor = null);
+    _syncAuthorViewFlag();
     _scan();
   }
 

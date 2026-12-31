@@ -708,6 +708,9 @@ class _PostDetailPageState extends State<PostDetailPage>
     final s = TaskManager.instance.settings;
     final cols = s.mediaImageColumns.clamp(2, 8);
     final fitComplete = s.mediaImageFitComplete;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final tileWidth = (width - 6 * (cols - 1)) / cols;
+    final cacheWidth = (tileWidth * dpr).round().clamp(64, 1024);
     final liveVideos = [
       for (var j = 0; j < e.images.length; j++) e.liveVideoAt(j),
     ];
@@ -725,11 +728,11 @@ class _PostDetailPageState extends State<PostDetailPage>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(kRadiusMedia),
               child: fitComplete
-                  ? _completeImage(context, e.images[i])
+                  ? _completeImage(context, e.images[i], cacheWidth)
                   : Image.file(
                       e.images[i],
                       fit: BoxFit.cover,
-                      cacheWidth: 1080,
+                      cacheWidth: cacheWidth,
                       errorBuilder: (_, __, ___) => NoGlass.placeholder(
                         context,
                         label: '加载失败',
@@ -742,8 +745,7 @@ class _PostDetailPageState extends State<PostDetailPage>
     );
   }
 
-  Widget _completeImage(BuildContext context, File img) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+  Widget _completeImage(BuildContext context, File img, int cacheWidth) {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -752,7 +754,7 @@ class _PostDetailPageState extends State<PostDetailPage>
           child: Image.file(
             img,
             fit: BoxFit.contain,
-            cacheWidth: (1600 * dpr).round(),
+            cacheWidth: cacheWidth,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),
@@ -1095,19 +1097,27 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   File? _liveVideo;
   String? _openedVideoPath;
   int _syncToken = 0;
+  late final int _count = widget.images.length;
+  // 与瀑布流图片区一致的无限循环 PageView 横滑方案
   late final PageController _pageCtrl =
-      PageController(initialPage: widget.initial);
+      PageController(initialPage: _count * 500 + widget.initial);
   bool _cleanMode = false;
 
   void _toggleCleanMode() => setState(() => _cleanMode = !_cleanMode);
 
   void _switchTo(int i) {
-    if (i < 0 || i >= widget.images.length || i == _index) return;
+    if (i < 0 || i >= _count || i == _index) return;
     final file = widget.images[i];
     precacheImage(_imageProvider(file, 1600), context);
     precacheImage(_imageProvider(file, 640), context);
+    final current = _pageCtrl.hasClients
+        ? (_pageCtrl.page?.round() ?? _count * 500 + _index)
+        : _count * 500 + _index;
+    var delta = i - current % _count;
+    if (delta > _count ~/ 2) delta -= _count;
+    if (delta < -(_count ~/ 2)) delta += _count;
     _pageCtrl.animateToPage(
-      i,
+      current + delta,
       duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
     );
@@ -1127,8 +1137,9 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       ResizeImage(FileImage(file), width: width);
 
   void _precacheAround(int i) {
-    for (final j in [i - 1, i + 1]) {
-      if (j < 0 || j >= widget.images.length) continue;
+    if (_count <= 1) return;
+    for (final j in [(i + 1) % _count, (i - 1 + _count) % _count]) {
+      if (j == i) continue;
       final file = widget.images[j];
       precacheImage(_imageProvider(file, 1600), context);
       precacheImage(_imageProvider(file, 640), context);
@@ -1239,56 +1250,55 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   Widget _pageContent(BuildContext context, int i) {
     final img = widget.images[i];
     final live = _videoAt(i);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (_cleanMode)
-          NoGlass.surface(
-            color: Colors.black,
-            radius: 0,
-            borderWidth: 0,
-            child: const SizedBox.expand(),
-          )
-        else
-          NoGlass.darkBackdrop(image: img, cacheWidth: 640),
-        if (live != null)
-          _livePage(context, img, live)
-        else
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleCleanMode,
-            child: SizedBox.expand(
-              child: Image.file(
-                img,
-                fit: BoxFit.contain,
-                cacheWidth: 1600,
-                gaplessPlayback: true,
-              ),
-            ),
-          ),
-      ],
+    if (live != null) return _livePage(context, img, live);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleCleanMode,
+      child: SizedBox.expand(
+        child: Image.file(
+          img,
+          fit: BoxFit.contain,
+          cacheWidth: 1600,
+          gaplessPlayback: true,
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final showPreview = TaskManager.instance.settings.mediaPreviewStrip &&
-        widget.images.length > 1;
+    final showPreview =
+        TaskManager.instance.settings.mediaPreviewStrip && _count > 1;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: NoGlass.mediaBackground,
       body: Stack(
         fit: StackFit.expand,
         children: [
+          // 背景固定在 PageView 下层，随当前页切换，与瀑布流保持一致
+          if (_cleanMode)
+            NoGlass.surface(
+              color: Colors.black,
+              radius: 0,
+              borderWidth: 0,
+              child: const SizedBox.expand(),
+            )
+          else
+            NoGlass.darkBackdrop(
+              image: widget.images[_index],
+              cacheWidth: 640,
+            ),
           PageView.builder(
             controller: _pageCtrl,
-            itemCount: widget.images.length,
+            itemCount: _count * 1000,
             onPageChanged: (i) {
-              setState(() => _index = i);
+              final idx = i % _count;
+              _precacheAround(idx);
+              if (idx == _index) return;
+              setState(() => _index = idx);
               _syncLivePlayback();
-              _precacheAround(i);
             },
-            itemBuilder: (context, i) => _pageContent(context, i),
+            itemBuilder: (context, i) => _pageContent(context, i % _count),
           ),
           if (!_cleanMode)
             Positioned(

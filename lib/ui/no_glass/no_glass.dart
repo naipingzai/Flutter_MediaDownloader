@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -237,6 +236,8 @@ class NoGlass {
   }
 
   static Widget darkBackdrop({File? image, int cacheWidth = 640}) {
+    // 低分辨率解码后拉伸即可得到柔和模糊背景，避免每帧 ImageFiltered 高斯模糊
+    final decodeWidth = cacheWidth.clamp(64, 160);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -248,15 +249,13 @@ class NoGlass {
         ),
         if (image != null)
           Positioned.fill(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-              child: Image.file(
-                image,
-                fit: BoxFit.cover,
-                cacheWidth: cacheWidth,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+            child: Image.file(
+              image,
+              fit: BoxFit.cover,
+              cacheWidth: decodeWidth,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
         if (image != null)

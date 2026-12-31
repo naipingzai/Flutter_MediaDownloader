@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 enum Dest { home, progress, history, media, settings }
 
+/// 当前底部主页（供常驻页面按需响应激活状态，避免切页时整棵页面重建）
+final ValueNotifier<Dest> currentDest = ValueNotifier(Dest.home);
+
 class PageTopNotifier extends ChangeNotifier {
   Dest? page;
 

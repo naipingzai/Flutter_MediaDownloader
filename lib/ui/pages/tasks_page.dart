@@ -53,14 +53,21 @@ class _TaskListViewState extends State<TaskListView> {
     widget.controller?._attach(this);
     _sub = TaskManager.instance.changes.listen((_) => _scheduleRefresh());
     pageTopNotifier.addListener(_onTopRequest);
+    currentDest.addListener(_onDestChanged);
+  }
+
+  bool get _isActive => widget.active && currentDest.value == Dest.progress;
+
+  void _onDestChanged() {
+    if (_isActive && mounted) setState(() {});
   }
 
   void _scheduleRefresh() {
-    if (!widget.active || _rebuildPending) return;
+    if (!_isActive || _rebuildPending) return;
     _rebuildPending = true;
     _refreshTimer = Timer(const Duration(milliseconds: 300), () {
       _rebuildPending = false;
-      if (mounted && widget.active) setState(() {});
+      if (mounted && _isActive) setState(() {});
     });
   }
 
@@ -173,6 +180,7 @@ class _TaskListViewState extends State<TaskListView> {
   void dispose() {
     widget.controller?._detach(this);
     pageTopNotifier.removeListener(_onTopRequest);
+    currentDest.removeListener(_onDestChanged);
     _sub?.cancel();
     _refreshTimer?.cancel();
     _scrollCtrl.dispose();

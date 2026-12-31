@@ -37,6 +37,8 @@ class _MainPageState extends State<MainPage> {
 
   final ValueNotifier<int> _pendingBadge = ValueNotifier<int>(0);
   bool _lastGlassColorPick = false;
+  final Map<Dest, Widget> _pageCache = {};
+  String? _pagePlatform;
 
   static const _dockHeight = kGlassDockHeight;
   static const _dockBottom = 12.0;
@@ -60,6 +62,7 @@ class _MainPageState extends State<MainPage> {
     final platEnv = Platform.environment['MDL_PLATFORM'] ?? '';
     _current = PlatformUI.all.where((x) => x.id == platEnv).firstOrNull ??
         PlatformUI.byId(TaskManager.instance.settings.defaultPlatform);
+    currentDest.value = _dest;
     _lastGlassColorPick = TaskManager.instance.settings.glassColorPick;
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
@@ -128,7 +131,7 @@ class _MainPageState extends State<MainPage> {
           return;
         }
         if (_dest != Dest.home) {
-          setState(() => _dest = Dest.home);
+          _setDest(Dest.home);
           return;
         }
         SystemNavigator.pop();
@@ -173,45 +176,58 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+  Widget _buildPage(Dest d) {
+    switch (d) {
+      case Dest.home:
+        return FuncView(
+          plat: _current,
+          onPlatformChanged: (id) {
+            if (id == _current.id) return;
+            TaskManager.instance.pausePlatform(_current.id);
+            setState(
+                () => _current = PlatformUI.all.firstWhere((x) => x.id == id));
+            _pendingBadge.value = _pendingCount();
+          },
+          onOpenSettings: () => _go(Dest.settings),
+        );
+      case Dest.progress:
+        return DownloadsView(platform: _current.id);
+      case Dest.history:
+        return _PaddedView(
+          bodyPadding: EdgeInsets.zero,
+          actions: [
+            CompactIconButton(
+              icon: Icons.playlist_remove,
+              tooltip: '清空记录',
+              glass: false,
+              onPressed: _clearHistoryConfirm,
+            ),
+          ],
+          child: HistoryListView(platform: _current.id),
+        );
+      case Dest.media:
+        return MediaLibraryView(platform: _current.id);
+      case Dest.settings:
+        return _PaddedView(
+          title: '设置',
+          narrowBack: true,
+          onNarrowBack: () => _go(Dest.home),
+          child: const SettingsView(),
+        );
+    }
+  }
+
   List<Widget> _pages() {
+    if (_pagePlatform != _current.id) {
+      _pagePlatform = _current.id;
+      _pageCache.clear();
+    }
+    _pageCache.putIfAbsent(_dest, () => _buildPage(_dest));
     return [
-      FuncView(
-        plat: _current,
-        onPlatformChanged: (id) {
-          if (id == _current.id) return;
-          TaskManager.instance.pausePlatform(_current.id);
-          setState(
-              () => _current = PlatformUI.all.firstWhere((x) => x.id == id));
-          _pendingBadge.value = _pendingCount();
-        },
-        onOpenSettings: () => _go(Dest.settings),
-      ),
-      DownloadsView(
-        platform: _current.id,
-        active: _dest == Dest.progress,
-      ),
-      _PaddedView(
-        bodyPadding: EdgeInsets.zero,
-        actions: [
-          CompactIconButton(
-            icon: Icons.playlist_remove,
-            tooltip: '清空记录',
-            glass: false,
-            onPressed: _clearHistoryConfirm,
-          ),
-        ],
-        child: HistoryListView(
-          platform: _current.id,
-          active: _dest == Dest.history,
-        ),
-      ),
-      MediaLibraryView(platform: _current.id, active: _dest == Dest.media),
-      _PaddedView(
-        title: '设置',
-        narrowBack: true,
-        onNarrowBack: () => _go(Dest.home),
-        child: SettingsView(),
-      ),
+      for (final d in Dest.values)
+        _pageCache[d] == null
+            ? const SizedBox.shrink()
+            : RepaintBoundary(child: _pageCache[d]),
     ];
   }
 
@@ -244,11 +260,17 @@ class _MainPageState extends State<MainPage> {
       pageTopNotifier.request(Dest.values[index]);
       return;
     }
-    setState(() => _dest = Dest.values[index]);
+    _setDest(Dest.values[index]);
+  }
+
+  void _setDest(Dest d) {
+    if (_dest == d) return;
+    currentDest.value = d;
+    setState(() => _dest = d);
   }
 
   void _go(Dest d) {
-    setState(() => _dest = d);
+    _setDest(d);
   }
 }
 
