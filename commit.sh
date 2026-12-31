@@ -1,0 +1,1 @@
+git add -A && git commit --amend --no-edit >/dev/null && git log --oneline -1 && git push --force-with-lease origin master 2>&1 | tail -3 && git rev-list --count HEAD && git ls-remote origin refs/heads/master

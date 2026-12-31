@@ -1,0 +1,11 @@
+# 只检查错误与警告，不启用 flutter_lints。
+analyzer:
+  exclude:
+    - build/**
+    - windows/**
+    - android/**
+    - linux/**
+    - ios/**
+
+linter:
+  rules:

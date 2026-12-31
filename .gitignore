@@ -1,0 +1,26 @@
+# Dart / Flutter（仅根目录层级）
+/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+/.pub-cache/
+/.pub/
+
+# 根目录构建产物
+/build/
+/dist/
+
+# IDE / 系统
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+
+# 密钥与环境（防误提交）
+.env
+.env.local

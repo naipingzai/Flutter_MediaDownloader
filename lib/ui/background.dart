@@ -1,0 +1,198 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../core/task_manager.dart';
+import 'theme.dart';
+import 'no_glass/no_glass.dart';
+
+class MediaBackdrop {
+  MediaBackdrop._();
+
+  static Color get bgColor => BackgroundPreset.colors[TaskManager
+      .instance.settings.background
+      .clamp(0, BackgroundPreset.colors.length - 1)];
+}
+
+/// 应用背景唯一数据源：共享解码后的背景图/背景色与明暗判断，供所有页面复用
+class AppBackgroundStore extends ChangeNotifier {
+  AppBackgroundStore._();
+
+  static final AppBackgroundStore instance = AppBackgroundStore._();
+
+  ui.Image? _image;
+  bool _hasImage = false;
+  double? _imageLuminance;
+  int _stamp = -1;
+  bool _initialized = false;
+  bool _loading = false;
+  bool _reloadAgain = false;
+  Color _color = MediaBackdrop.bgColor;
+  bool _dark = false;
+
+  ui.Image? get image => _image;
+  bool get hasImage => _hasImage;
+  Color get color => _color;
+  bool get dark => _dark;
+
+  void ensureInitialized() {
+    if (_initialized) return;
+    _initialized = true;
+    _color = MediaBackdrop.bgColor;
+    _dark = _computeDark();
+    TaskManager.instance.backgroundChanges.listen((_) => reload());
+    TaskManager.instance.changes.listen((_) => _syncColor());
+    reload();
+  }
+
+  void _syncColor() {
+    final color = MediaBackdrop.bgColor;
+    final dark = _computeDark();
+    if (color == _color && dark == _dark) return;
+    _color = color;
+    _dark = dark;
+    notifyListeners();
+  }
+
+  bool _computeDark() {
+    if (_hasImage && _imageLuminance != null) return _imageLuminance! < 0.45;
+    return MediaBackdrop.bgColor.computeLuminance() < 0.45;
+  }
+
+  Future<void> reload() async {
+    if (_loading) {
+      _reloadAgain = true;
+      return;
+    }
+    _loading = true;
+    try {
+      do {
+        _reloadAgain = false;
+        await _loadOnce();
+      } while (_reloadAgain);
+    } catch (_) {
+      // 兜底：_loadOnce 内部异常不得让 _loading 卡死（否则背景状态永远不刷新）
+    } finally {
+      _loading = false;
+      if (_reloadAgain) {
+        _reloadAgain = false;
+        unawaited(reload());
+      }
+    }
+  }
+
+  Future<void> _loadOnce() async {
+    final stamp = await TaskManager.instance.backgroundStamp();
+    if (stamp == _stamp) {
+      _syncColor();
+      return;
+    }
+    // 只有成功取到字节后才更新 stamp；读取失败时保留旧 stamp 以便下次重试，
+    // 但清除背景（stamp==0）必须立即生效并同步内存状态
+    if (stamp == 0) {
+      _stamp = 0;
+      final old = _image;
+      _image = null;
+      _hasImage = false;
+      _imageLuminance = null;
+      old?.dispose();
+      _color = MediaBackdrop.bgColor;
+      _dark = _computeDark();
+      notifyListeners();
+      return;
+    }
+    final bytes = await TaskManager.instance.readBackgroundBytes();
+    if (bytes == null || bytes.isEmpty) {
+      // 文件此刻不可读（删除/占用竞态）：按清除处理，避免 UI 卡在旧背景
+      _stamp = 0;
+      final old = _image;
+      _image = null;
+      _hasImage = false;
+      _imageLuminance = null;
+      old?.dispose();
+      _color = MediaBackdrop.bgColor;
+      _dark = _computeDark();
+      notifyListeners();
+      return;
+    }
+    _stamp = stamp;
+    try {
+      double? luminance;
+      try {
+        final preview = await ui.instantiateImageCodec(bytes, targetWidth: 64);
+        final pf = await preview.getNextFrame();
+        final data =
+            await pf.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        pf.image.dispose();
+        preview.dispose();
+        if (data != null) luminance = _avgLuminance(data);
+      } catch (_) {}
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1280);
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (_stamp != stamp) {
+        frame.image.dispose();
+        return;
+      }
+      final old = _image;
+      _image = frame.image;
+      _hasImage = true;
+      _imageLuminance = luminance;
+      _color = MediaBackdrop.bgColor;
+      _dark = _computeDark();
+      old?.dispose();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  static double _avgLuminance(ByteData data) {
+    final bytes = data.buffer.asUint8List();
+    var sum = 0.0;
+    var count = 0;
+    for (var i = 0; i + 3 < bytes.length; i += 4) {
+      sum += 0.2126 * bytes[i] + 0.7152 * bytes[i + 1] + 0.0722 * bytes[i + 2];
+      count++;
+    }
+    return count == 0 ? 0 : (sum / count) / 255.0;
+  }
+}
+
+/// 应用级背景：背景图与背景色共用同一渲染层，所有路由共享同一份解码结果
+class AppBackground extends StatelessWidget {
+  const AppBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppBackgroundStore.instance;
+    store.ensureInitialized();
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final image = store.image;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (image != null)
+              RawImage(
+                image: image,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+              )
+            else
+              NoGlass.surface(
+                color: store.color,
+                radius: 0,
+                borderWidth: 0,
+                child: const SizedBox.expand(),
+              ),
+            child,
+          ],
+        );
+      },
+    );
+  }
+}

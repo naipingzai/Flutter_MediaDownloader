@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+
+enum Dest { home, progress, history, media, settings }
+
+class PageTopNotifier extends ChangeNotifier {
+  Dest? page;
+
+  void request(Dest target) {
+    page = target;
+    notifyListeners();
+  }
+}
+
+final pageTopNotifier = PageTopNotifier();
+
+void scrollControllerToTop(ScrollController controller) {
+  if (!controller.hasClients) return;
+  controller.animateTo(
+    0,
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+}
+
+Route<T> glassPageRoute<T>({required WidgetBuilder builder}) {
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = animation.drive(
+        CurveTween(curve: Curves.easeOutCubic),
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      );
+    },
+  );
+}
