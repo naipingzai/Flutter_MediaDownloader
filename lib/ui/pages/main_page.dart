@@ -227,7 +227,12 @@ class _MainPageState extends State<MainPage> {
       for (final d in Dest.values)
         _pageCache[d] == null
             ? const SizedBox.shrink()
-            : RepaintBoundary(child: _pageCache[d]),
+            : RepaintBoundary(
+                child: TickerMode(
+                  enabled: d == _dest,
+                  child: _pageCache[d]!,
+                ),
+              ),
     ];
   }
 
