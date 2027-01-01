@@ -277,11 +277,28 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     _precacheAround(i);
   }
 
+  int _mediaTotal(MediaEntry e) {
+    if (_hasVideo(e)) return e.videos.isEmpty ? 1 : e.videos.length;
+    if (e.images.isNotEmpty) return e.images.length;
+    final t = e.total;
+    return t <= 0 ? 1 : t;
+  }
+
+  int _mediaIndex(MediaEntry e) {
+    if (_hasVideo(e)) return 1;
+    if (e.images.isNotEmpty) {
+      final len = e.images.length;
+      return ((_imgIdx[e.dir] ?? 0) % len) + 1;
+    }
+    return 1;
+  }
+
   void _precacheAround(int i) {
-    for (final j in [i, i + 1, i - 1]) {
+    for (final j in [i, i + 1, i - 1, i + 2, i - 2]) {
       if (j < 0 || j >= _entries.length) continue;
       final e = _entries[j];
       _ensureAspect(e);
+      final near = (j - i).abs() <= 1;
       // 背景图（640 宽）与前景内容图（1600 宽）必须一起预缓存，
       // 否则切页时低清背景会晚于内容图解码，出现背景后显示的问题
       File? bg;
@@ -302,18 +319,22 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       final cover = e.cover;
       if (cover != null) {
         precacheImage(ResizeImage(FileImage(cover), width: 640), context);
-        precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
+        if (near) {
+          precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
+        }
         unawaited(NoGlass.preCacheDarkBackdrop(cover, cacheWidth: 640).then((b) {
           if (b != null && mounted) {
             precacheImage(MemoryImage(b), context);
           }
         }));
       }
-      for (final f in e.images.take(6)) {
-        precacheImage(
-            ResizeImage(FileImage(File(f.path)), width: 1600), context);
-        precacheImage(
-            ResizeImage(FileImage(File(f.path)), width: 640), context);
+      if (near) {
+        for (final f in e.images.take(6)) {
+          precacheImage(
+              ResizeImage(FileImage(File(f.path)), width: 1600), context);
+          precacheImage(
+              ResizeImage(FileImage(File(f.path)), width: 640), context);
+        }
       }
     }
   }
@@ -404,22 +425,13 @@ class _MediaFeedPageState extends State<MediaFeedPage>
             onPointerSignal: _onPointerSignal,
             child: PageView.builder(
               scrollDirection: Axis.vertical,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: const PageScrollPhysics(),
+              allowImplicitScrolling: true,
               controller: _pageCtrl,
               itemCount: _entries.length,
               onPageChanged: _onPageChanged,
-              itemBuilder: (context, i) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragEnd: (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  if (v > 200) {
-                    _goRelative(-1);
-                  } else if (v < -200) {
-                    _goRelative(1);
-                  }
-                },
-                child: _feedItem(_entries[i], active: i == _index),
-              ),
+              itemBuilder: (context, i) =>
+                  _feedItem(_entries[i], active: i == _index),
             ),
           ),
           Positioned(
@@ -437,20 +449,42 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                     ),
                   ),
                   const Spacer(),
-                  Material(
-                    type: MaterialType.transparency,
-                    child: GlassSurface(
-                      shape: GlassShape.pill,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      child: Text(
-                        '${_index + 1}/${_entries.length}',
-                        style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Material(
+                        type: MaterialType.transparency,
+                        child: GlassSurface(
+                          shape: GlassShape.pill,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          child: Text(
+                            '${_index + 1}/${_entries.length}',
+                            style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 6),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: GlassSurface(
+                          shape: GlassShape.pill,
+                          tintColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          child: Text(
+                            '${_mediaIndex(_activeEntry)}/${_mediaTotal(_activeEntry)}',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const Spacer(),
                   const Padding(
