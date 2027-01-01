@@ -91,6 +91,10 @@ class _MainPageState extends State<MainPage> {
     final s = TaskManager.instance.settings;
     if (s.glassColorPick != _lastGlassColorPick) {
       _lastGlassColorPick = s.glassColorPick;
+      // 页面实例被缓存，切换取色模式时需要重建已访问页面（同一槽位保留 State）
+      for (final d in _pageCache.keys.toList()) {
+        _pageCache[d] = _buildPage(d);
+      }
       if (mounted) setState(() {});
     }
   }

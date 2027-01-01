@@ -159,18 +159,22 @@ class GlassSurface extends StatelessWidget {
       child: child,
     );
     if (pick) {
-      final filter = canBlur
-          ? ui.ImageFilter.compose(
-              outer: _kPickColorFilter,
-              inner: ui.ImageFilter.blur(
-                sigmaX: spec.blurSigma,
-                sigmaY: spec.blurSigma,
-              ),
-            )
-          : _kPickColorFilter;
-      // 同一 BackdropGroup 内多个玻璃共享一次背景模糊，既保留真实液态玻璃
-      // 取色/模糊观感，又避免列表里每个卡片各做一次 saveLayer 模糊
-      body = BackdropFilter.grouped(filter: filter, child: body);
+      // 嵌套在已启用模糊/取色的玻璃内时不再叠加滤镜：直接透出父玻璃已处理过的
+      // 背景，避免二次取色滤镜把颜色算错（原实现会在嵌套框上重复取色）
+      if (!ancestorBlurs) {
+        final filter = canBlur
+            ? ui.ImageFilter.compose(
+                outer: _kPickColorFilter,
+                inner: ui.ImageFilter.blur(
+                  sigmaX: spec.blurSigma,
+                  sigmaY: spec.blurSigma,
+                ),
+              )
+            : _kPickColorFilter;
+        // 取色滤镜与普通模糊滤镜不同，不能与 BackdropGroup 内的普通玻璃共用
+        // 同一个 backdrop key（否则引擎只做一次过滤会把颜色算错），保持独立模糊
+        body = BackdropFilter(filter: filter, child: body);
+      }
     } else if (canBlur) {
       body = BackdropFilter.grouped(
         filter: ui.ImageFilter.blur(

@@ -161,7 +161,7 @@ lib/ui/
 | 结构 | `ClipRRect(borderRadius)` → `BackdropFilter.grouped` → `Container`（纯色半透明填充 + 1px `GlassSpec.borderColor` 描边） |
 | 禁止 | 不使用 `LinearGradient` 填充或高光线；外层禁止 `BoxShadow`；禁止手写玻璃 alpha / 模糊值 |
 | 紧约束 | 如 `Expanded` 槽位，玻璃底铺满整个可用区域，缩放动画以玻璃区域中心为原点 |
-| 取色开启 | `tintColor == null` 时去掉纯色填充，`BackdropFilter` 对后方像素做模糊 + 轻度去饱和；显式 `tintColor` 与 `blur: false` 时跳过模糊，仅应用取色滤镜 |
+| 取色开启 | `tintColor == null` 时去掉纯色填充，`BackdropFilter` 对后方像素做模糊 + 轻度去饱和；显式 `tintColor` 与 `blur: false` 时跳过模糊，仅应用取色滤镜；嵌套在已启用模糊/取色的玻璃内时跳过滤镜，直接透出父玻璃背景 |
 
 参数：
 
@@ -539,7 +539,7 @@ lib/ui/
 3. **弹窗**：统一走 `showGlassDialog`（`showConfirmDialog` / `showInfoDialog`）；必须保持 `barrierColor: Colors.transparent`，不使用整页变暗遮罩，禁止全屏 `BackdropFilter` 普通模糊；面板使用 `GlassSurface(shape: panel)` 并由外层 `HitTestBehavior.opaque` 吸收点击。
 4. **透明度**：统一使用 `GlassSpec` 固定值，不新增透明度设置项，不在页面手写 alpha。
 5. **取色模式**：只有设置开启且 `GlassSurface.tintColor == null` 时生效；显式 tint（主色 / 危险色 / 深色媒体）保持不变。
-6. **嵌套玻璃**：卡片内可嵌套玻璃按钮/图标；`GlassSurface` 检测到嵌套时自动跳过内层模糊（保留填充与描边），减少 GPU 开销。
+6. **嵌套玻璃**：卡片内可嵌套玻璃按钮/图标；`GlassSurface` 检测到嵌套时自动跳过内层模糊与取色滤镜（保留填充与描边），避免重复叠加滤镜导致颜色错误，同时减少 GPU 开销。
 7. **无外阴影**：除 dock 选中指示框外，玻璃组件不得叠加 `BoxShadow`。
 8. **图片 / 视频**：媒体内容保持不透明或纯黑底，不套玻璃模糊；玻璃只包裹控件与信息卡片。
 
