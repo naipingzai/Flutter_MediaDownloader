@@ -126,7 +126,7 @@ class AppBackgroundStore extends ChangeNotifier {
     _stamp = stamp;
     try {
       double? luminance;
-      Color? averageColor;
+      Color? pickedColor;
       try {
         final preview = await ui.instantiateImageCodec(bytes, targetWidth: 64);
         final pf = await preview.getNextFrame();
@@ -136,7 +136,7 @@ class AppBackgroundStore extends ChangeNotifier {
         preview.dispose();
         if (data != null) {
           luminance = _avgLuminance(data);
-          averageColor = _avgColor(data);
+          pickedColor = _pickFixedColor(data);
         }
       } catch (_) {}
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1280);
@@ -150,7 +150,7 @@ class AppBackgroundStore extends ChangeNotifier {
       _image = frame.image;
       _hasImage = true;
       _imageLuminance = luminance;
-      _imageColor = averageColor;
+      _imageColor = pickedColor;
       _color = MediaBackdrop.bgColor;
       _dark = _computeDark();
       old?.dispose();
@@ -158,21 +158,29 @@ class AppBackgroundStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  static Color _avgColor(ByteData data) {
+  /// 从背景缩略图中取出现次数最多的主色作为固定取色（每通道量化 5bit）
+  static Color _pickFixedColor(ByteData data) {
     final bytes = data.buffer.asUint8List();
-    var r = 0;
-    var g = 0;
-    var b = 0;
-    var count = 0;
+    final buckets = <int, List<int>>{};
     for (var i = 0; i + 3 < bytes.length; i += 4) {
-      r += bytes[i];
-      g += bytes[i + 1];
-      b += bytes[i + 2];
-      count++;
+      final r = bytes[i];
+      final g = bytes[i + 1];
+      final b = bytes[i + 2];
+      final key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      final v = buckets.putIfAbsent(key, () => [0, 0, 0, 0]);
+      v[0] += r;
+      v[1] += g;
+      v[2] += b;
+      v[3] += 1;
     }
-    if (count == 0) return Colors.transparent;
+    if (buckets.isEmpty) return Colors.transparent;
+    List<int>? best;
+    for (final v in buckets.values) {
+      if (best == null || v[3] > best[3]) best = v;
+    }
+    final count = best![3];
     return Color.fromARGB(
-        255, r ~/ count, g ~/ count, b ~/ count);
+        255, best[0] ~/ count, best[1] ~/ count, best[2] ~/ count);
   }
 
   static double _avgLuminance(ByteData data) {

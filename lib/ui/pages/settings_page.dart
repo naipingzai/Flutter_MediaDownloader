@@ -303,7 +303,7 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
           ),
           SettingRow(
             title: '玻璃取色',
-            subtitle: '关闭：黑白玻璃底色；开启：跟随玻璃后方内容取色',
+            subtitle: '关闭：黑白玻璃底色；开启：使用背景图固定主色渲染',
             trailing: GlassSwitch(
               value: _s.glassColorPick,
               onChanged: (v) {
