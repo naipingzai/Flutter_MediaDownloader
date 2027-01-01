@@ -501,7 +501,7 @@ lib/ui/
 | 前景媒体 | 不做边框和额外留白，直接铺满屏幕边缘：视频按比例 `BoxFit.contain` 最大化（竖屏铺满高度）；图片全屏横向 PageView；切换视频时先显示封面直到新视频打开完成，避免错位与闪烁 |
 | 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)` 统一进度条+按钮+全屏按钮（暂停居中、快退/快进两侧、全屏同一行最右），定位在视频区域下边缘（竖屏铺满高度时自动避让底部信息玻璃条），`AnimatedOpacity` 180ms + `IgnorePointer`；全屏为同页面全屏覆盖层，不修改屏幕方向、铺满全屏并隐藏系统栏，系统返回键退出全屏返回当前页 |
 | 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；左侧头像 32（黑色 0.25 底，点击跳转作者）；中间作者名 13 w600 + 描述 12（可展开 2 行/20 行）；右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)` |
-| 顶部 | 左 `GlassBackButton`；中间动态页码 `GlassSurface(pill, padding 12/6)` + 当前动态媒体文件计数 `1/N` 玻璃胶囊（横向切图实时更新）；右侧占位 42 保持居中 |
+| 顶部 | 同一行：左 `GlassBackButton`（42 高）；右侧两个 42 高玻璃胶囊区域并排（动态页码 `x/y` + 当前动态媒体文件计数 `1/N`，横向切图实时更新），右对齐并与返回按钮等高对齐 |
 
 - 无底部媒体预览条（预览条仅属于详情页全屏图片查看器）。
 

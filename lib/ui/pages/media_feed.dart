@@ -449,47 +449,57 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                     ),
                   ),
                   const Spacer(),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Material(
-                        type: MaterialType.transparency,
-                        child: GlassSurface(
-                          shape: GlassShape.pill,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          child: Text(
-                            '${_index + 1}/${_entries.length}',
-                            style: const TextStyle(
-                                fontSize: 13,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          type: MaterialType.transparency,
+                          child: SizedBox(
+                            height: 42,
+                            child: GlassSurface(
+                              shape: GlassShape.pill,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Center(
+                                widthFactor: 1,
+                                child: Text(
+                                  '${_index + 1}/${_entries.length}',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Material(
-                        type: MaterialType.transparency,
-                        child: GlassSurface(
-                          shape: GlassShape.pill,
-                          tintColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          child: Text(
-                            '${_mediaIndex(_activeEntry)}/${_mediaTotal(_activeEntry)}',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w500),
+                        const SizedBox(width: 8),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: SizedBox(
+                            height: 42,
+                            child: GlassSurface(
+                              shape: GlassShape.pill,
+                              tintColor: Colors.black,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Center(
+                                widthFactor: 1,
+                                child: Text(
+                                  '${_mediaIndex(_activeEntry)}/${_mediaTotal(_activeEntry)}',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  const Padding(
-                    padding: EdgeInsets.only(right: 12),
-                    child: SizedBox(width: 42),
+                      ],
+                    ),
                   ),
                 ],
               ),
