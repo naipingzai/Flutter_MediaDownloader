@@ -232,6 +232,7 @@ UI 层（`lib/ui/`）的结构与机制；数据来源与业务规则见相关�
   - 平台解析中的重型原生解析 / 评论 / 空间列表 / 短剧链接解析统一走 `mediadlParse` 后台 isolate；媒体库扫描、历史读取、本地封面扫描同样在 isolate 执行；
   - `GlassSurface` 使用 `BackdropFilter.grouped`，滚动列表外层包 `BackdropGroup` 让同屏多个玻璃共享一次背景模糊；嵌套玻璃自动跳过内层模糊，避免列表里每张卡片各做一次 saveLayer；滚动页面使用懒创建 + 缓存页面实例，隐藏页通过 TickerMode 停掉动画且不重建。液态玻璃（模糊 + 填充/取色 + 描边）是项目核心效果，不得为性能降级或移除。
   - 预渲染机制：主页首帧后空闲逐页预构建其余标签页；`NoGlass.darkBackdrop` 将低清图高斯模糊一次性预渲染为 PNG 缓存并预热 `ImageCache`，滑动/切页时直接绘制；进入详情页/瀑布流/全屏查看器前预热当前与相邻媒体图及模糊背景缓存。
+  - 动画快照：`glassPageRoute` 路由切入/退出与媒体库作者↔作品层切换在动画期间使用 `SnapshotWidget` 快照平移/滑动（动画结束恢复实时页面），避免玻璃 `BackdropFilter` 随页面位移每帧重算；媒体库进入作者作品与进入详情前预加载封面/缩略图，耗时超过 `showDelay` 阈值时显示加载框。
 - 列表统一懒加载（`ListView.builder` / `GridView.builder`），媒体库排序与筛选结果按状态失效缓存；
   切换页面只做轻量状态切换，不触发同步磁盘访问或全量重建。
 - 内存缓存：`TaskManager` 按平台缓存媒体库扫描结果（随 `completedStamp` 与删除/重下失效）、

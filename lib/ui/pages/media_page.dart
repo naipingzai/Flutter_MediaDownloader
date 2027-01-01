@@ -12,6 +12,7 @@ import 'media_feed.dart';
 import '../media/media_models.dart';
 import '../media/media_sort.dart';
 import '../page_nav.dart';
+import '../background.dart';
 import '../glass/glass_components.dart';
 import '../ui_utils.dart';
 import '../no_glass/no_glass_components.dart';
@@ -40,6 +41,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   final ScrollController _worksCtrl = ScrollController();
   final ScrollController _authorsCtrl = ScrollController();
   final PageController _layerCtrl = PageController();
+  final SnapshotController _authorsSnap = SnapshotController();
+  final SnapshotController _worksSnap = SnapshotController();
   bool _layerAnimating = false;
   double _authorsOffset = 0;
   final Map<String, double> _worksOffsets = {};
@@ -166,15 +169,61 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         _selectedAuthor == null ? _authorsCtrl : _worksCtrl);
   }
 
+  void _beginLayerSnapshot() {
+    _authorsSnap.clear();
+    _worksSnap.clear();
+    _authorsSnap.allowSnapshotting = true;
+    _worksSnap.allowSnapshotting = true;
+  }
+
+  void _endLayerSnapshot() {
+    _authorsSnap.allowSnapshotting = false;
+    _worksSnap.allowSnapshotting = false;
+  }
+
+  Future<void> _warmEntries(List<MediaEntry> entries) async {
+    if (!mounted) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final width = ((_grid ? 200 : 64) * dpr).round().clamp(64, 1024);
+    final futs = <Future<void>>[];
+    for (final e in entries.take(12)) {
+      final cover = e.cover;
+      if (cover != null) {
+        futs.add(precacheImage(
+            ResizeImage(FileImage(cover), width: width), context));
+      }
+      for (final f in e.images.take(1)) {
+        futs.add(precacheImage(
+            ResizeImage(FileImage(f), width: width), context));
+      }
+    }
+    if (futs.isEmpty) return;
+    try {
+      await Future.wait(futs).timeout(const Duration(seconds: 3));
+    } catch (_) {}
+  }
+
   Future<void> _openAuthor(String key) async {
     if (_layerAnimating || _selectedAuthor == key) return;
     if (_authorsCtrl.hasClients) _authorsOffset = _authorsCtrl.offset;
+    final g = _groups.where((g) => g.key == key).firstOrNull;
+    if (g != null) {
+      // 预估加载耗时：超过阈值才显示加载框，同时预热作品封面避免切入卡顿
+      await runWithGlassLoading(
+        context,
+        () => _warmEntries(_sortedEntries(g)),
+        label: '正在加载作品',
+      );
+      if (!mounted || _layerAnimating) return;
+    }
     _layerAnimating = true;
+    _beginLayerSnapshot();
     setState(() => _selectedAuthor = key);
     _syncAuthorViewFlag();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _selectedAuthor != key) {
         _layerAnimating = false;
+        _endLayerSnapshot();
         return;
       }
       if (_layerCtrl.hasClients && (_layerCtrl.page?.round() ?? 0) != 1) {
@@ -184,6 +233,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           curve: Curves.easeOutCubic,
         );
       }
+      _endLayerSnapshot();
       _layerAnimating = false;
       if (!mounted || _selectedAuthor != key) return;
       _restoreWorksOffset();
@@ -199,11 +249,13 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       return;
     }
     _layerAnimating = true;
+    _beginLayerSnapshot();
     await _layerCtrl.animateToPage(
       0,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
     );
+    _endLayerSnapshot();
     _layerAnimating = false;
     if (!mounted) return;
     setState(() => _selectedAuthor = null);
@@ -242,6 +294,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       _loading = true;
       _started = false;
       _invalidateCache();
+      _endLayerSnapshot();
       if (_layerCtrl.hasClients) _layerCtrl.jumpToPage(0);
       if (!_applyCached(widget.platform)) _loading = true;
       if (_isActive) _start();
@@ -261,6 +314,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     _worksCtrl.dispose();
     _authorsCtrl.dispose();
     _layerCtrl.dispose();
+    _authorsSnap.dispose();
+    _worksSnap.dispose();
     _sortPopup.dispose();
     mediaJumpRequest.removeListener(_handleJumpRequest);
     mediaExitAuthorRequest.removeListener(_onExitAuthorRequest);
@@ -293,13 +348,17 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           content: '该记录没有本地媒体文件');
       return;
     }
+    _beginLayerSnapshot();
     setState(() {
       _selectedAuthor = g.key;
       _jumpDir = req.outputDir;
     });
     _syncAuthorViewFlag();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted) {
+        _endLayerSnapshot();
+        return;
+      }
       if (_layerCtrl.hasClients && (_layerCtrl.page?.round() ?? 0) != 1) {
         await _layerCtrl.animateToPage(
           1,
@@ -307,6 +366,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           curve: Curves.easeOutCubic,
         );
       }
+      _endLayerSnapshot();
       if (!mounted) return;
       _restoreWorksOffset();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -372,7 +432,10 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           _invalidateCache();
         });
         if (clearAuthor) _syncAuthorViewFlag();
-        if (clearAuthor && _layerCtrl.hasClients) _layerCtrl.jumpToPage(0);
+        if (clearAuthor) {
+          _endLayerSnapshot();
+          if (_layerCtrl.hasClients) _layerCtrl.jumpToPage(0);
+        }
         final pending = _pendingJump;
         if (mounted && pending != null) {
           _pendingJump = null;
@@ -498,13 +561,21 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           : PageView(
               controller: _layerCtrl,
               physics: const NeverScrollableScrollPhysics(),
-              allowImplicitScrolling: false,
+              allowImplicitScrolling: true,
               clipBehavior: Clip.hardEdge,
               children: [
-                _buildAuthorsPage(context),
+                SnapshotWidget(
+                  controller: _authorsSnap,
+                  mode: SnapshotMode.permissive,
+                  child: AppBackground(child: _buildAuthorsPage(context)),
+                ),
                 _selectedAuthor == null
                     ? const SizedBox.shrink()
-                    : _buildWorksPage(context),
+                    : SnapshotWidget(
+                        controller: _worksSnap,
+                        mode: SnapshotMode.permissive,
+                        child: AppBackground(child: _buildWorksPage(context)),
+                      ),
               ],
             ),
     );
@@ -815,19 +886,34 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
 
   Future<void> _openEntry(MediaEntry e) async {
     _rememberWorksOffset();
-    // 进入详情页前预热图片网格缩略图，减少路由切换首帧解码卡顿
+    // 进入详情页前预热图片网格缩略图；加载超过阈值才显示加载框
     final cols = TaskManager.instance.settings.mediaImageColumns.clamp(2, 8);
     final innerWidth = MediaQuery.sizeOf(context).width - 52;
     final tileWidth = (innerWidth - 6 * (cols - 1)) / cols;
     final cacheWidth =
         (tileWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(64, 1024);
-    final cover = e.cover;
-    if (cover != null) {
-      precacheImage(ResizeImage(FileImage(cover), width: cacheWidth), context);
-    }
-    for (final f in e.images.take(6)) {
-      precacheImage(ResizeImage(FileImage(f), width: cacheWidth), context);
-    }
+    await runWithGlassLoading(
+      context,
+      () async {
+        final futs = <Future<void>>[];
+        final cover = e.cover;
+        if (cover != null) {
+          futs.add(precacheImage(
+              ResizeImage(FileImage(cover), width: cacheWidth), context));
+        }
+        for (final f in e.images.take(6)) {
+          futs.add(precacheImage(
+              ResizeImage(FileImage(f), width: cacheWidth), context));
+        }
+        if (futs.isNotEmpty) {
+          try {
+            await Future.wait(futs).timeout(const Duration(seconds: 3));
+          } catch (_) {}
+        }
+      },
+      label: '正在加载作品',
+    );
+    if (!mounted) return;
     await Navigator.push(
       context,
       glassPageRoute<void>(builder: (_) => PostDetailPage(entry: e)),

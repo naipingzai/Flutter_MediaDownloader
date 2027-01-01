@@ -34,16 +34,78 @@ Route<T> glassPageRoute<T>({required WidgetBuilder builder}) {
     reverseTransitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = animation.drive(
-        CurveTween(curve: Curves.easeOutCubic),
-      );
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(1, 0),
-          end: Offset.zero,
-        ).animate(curved),
-        child: child,
-      );
+      return _GlassSnapshotSlide(animation: animation, child: child);
     },
   );
+}
+
+/// 路由切换动画使用快照预渲染：动画期间对页面拍一次快照并平移快照层，
+/// 避免玻璃 BackdropFilter 每帧随页面位移重新模糊导致切入/退出卡顿；
+/// 动画结束后恢复实时页面。
+class _GlassSnapshotSlide extends StatefulWidget {
+  const _GlassSnapshotSlide({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<_GlassSnapshotSlide> createState() => _GlassSnapshotSlideState();
+}
+
+class _GlassSnapshotSlideState extends State<_GlassSnapshotSlide> {
+  late final SnapshotController _snap =
+      SnapshotController(allowSnapshotting: true);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.animation.addStatusListener(_onStatus);
+  }
+
+  @override
+  void didUpdateWidget(covariant _GlassSnapshotSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      oldWidget.animation.removeStatusListener(_onStatus);
+      widget.animation.addStatusListener(_onStatus);
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.forward ||
+        status == AnimationStatus.reverse) {
+      if (!_snap.allowSnapshotting) {
+        _snap.allowSnapshotting = true;
+        _snap.clear();
+      }
+    } else if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      if (_snap.allowSnapshotting) _snap.allowSnapshotting = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.animation.removeStatusListener(_onStatus);
+    _snap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = widget.animation.drive(
+      CurveTween(curve: Curves.easeOutCubic),
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(1, 0),
+        end: Offset.zero,
+      ).animate(curved),
+      child: SnapshotWidget(
+        controller: _snap,
+        mode: SnapshotMode.permissive,
+        child: widget.child,
+      ),
+    );
+  }
 }
