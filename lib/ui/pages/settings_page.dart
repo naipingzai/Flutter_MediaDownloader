@@ -312,6 +312,51 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
               },
             ),
           ),
+          SettingTile(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Text('液态玻璃强度', style: TextStyle(fontSize: 14)),
+                    const Spacer(),
+                    Text('${_s.glassEffect}',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text('控制模糊、填充与描边强度（0~100，默认 20）',
+                    style: Theme.of(context).textTheme.bodySmall),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape:
+                        const RoundSliderThumbShape(enabledThumbRadius: 7),
+                    overlayShape:
+                        const RoundSliderOverlayShape(overlayRadius: 14),
+                    activeTrackColor: scheme.primary,
+                    inactiveTrackColor:
+                        scheme.onSurface.withValues(alpha: .18),
+                    thumbColor: scheme.primary,
+                    overlayColor: scheme.primary.withValues(alpha: .15),
+                  ),
+                  child: Slider(
+                    value: _s.glassEffect.clamp(0, 100).toDouble(),
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    label: '${_s.glassEffect}',
+                    onChanged: (v) =>
+                        setState(() => _s.glassEffect = v.round()),
+                    onChangeEnd: (v) {
+                      setState(() => _s.glassEffect = v.round());
+                      _save();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         ]),
         _section(context, '媒体库', Icons.photo_library_outlined, [
           SettingRow(

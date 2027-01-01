@@ -328,6 +328,7 @@ class Settings {
   int weiboMaxPages; // 微博每用户最大翻页（0=不限）；入口在功能页微博模式
   int background; // 背景色预设索引
   bool glassColorPick; // 玻璃取色开关：关闭=按背景明暗使用黑/白中性底色，开启=从玻璃后方内容取色
+  int glassEffect; // 液态玻璃强度 0~100（模糊/填充/描边综合系数，默认 20）
   bool showPendingBadge; // 底部 dock「下载进度」是否显示待下载数量角标
   String defaultPlatform; // 启动时功能页默认显示的平台 id（设置页「通用」可选）
   bool backgroundKeepAlive = false; // 后台保活开关（Android：前台服务 + 权限申请）
@@ -350,6 +351,7 @@ class Settings {
     this.weiboMaxPages = 0,
     this.background = 0,
     this.glassColorPick = false,
+    this.glassEffect = 20,
     this.showPendingBadge = true,
     this.defaultPlatform = PlatformId.bilibili,
     this.backgroundKeepAlive = false,
@@ -383,6 +385,7 @@ class Settings {
         'weibo_max_pages': weiboMaxPages,
         'background': background,
         'glass_color_pick': glassColorPick,
+        'glass_effect': glassEffect,
         'show_pending_badge': showPendingBadge,
         'default_platform': defaultPlatform,
         'background_keep_alive': backgroundKeepAlive,
@@ -409,6 +412,8 @@ class Settings {
         weiboMaxPages: (j['weibo_max_pages'] as num?)?.toInt() ?? 0,
         background: (j['background'] as num?)?.toInt() ?? 0,
         glassColorPick: j['glass_color_pick'] as bool? ?? false,
+        glassEffect:
+            ((j['glass_effect'] as num?)?.toInt() ?? 20).clamp(0, 100),
         showPendingBadge: j['show_pending_badge'] as bool? ?? true,
         defaultPlatform:
             j['default_platform'] as String? ?? PlatformId.bilibili,

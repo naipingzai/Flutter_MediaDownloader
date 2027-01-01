@@ -37,6 +37,7 @@ class _MainPageState extends State<MainPage> {
 
   final ValueNotifier<int> _pendingBadge = ValueNotifier<int>(0);
   bool _lastGlassColorPick = false;
+  int _lastGlassEffect = 20;
   final Map<Dest, Widget> _pageCache = {};
   String? _pagePlatform;
 
@@ -64,6 +65,7 @@ class _MainPageState extends State<MainPage> {
         PlatformUI.byId(TaskManager.instance.settings.defaultPlatform);
     currentDest.value = _dest;
     _lastGlassColorPick = TaskManager.instance.settings.glassColorPick;
+    _lastGlassEffect = TaskManager.instance.settings.glassEffect;
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
     mediaJumpRequest.addListener(_onMediaJump);
@@ -89,9 +91,17 @@ class _MainPageState extends State<MainPage> {
     final pending = _pendingCount();
     if (pending != _pendingBadge.value) _pendingBadge.value = pending;
     final s = TaskManager.instance.settings;
+    var glassChanged = false;
     if (s.glassColorPick != _lastGlassColorPick) {
       _lastGlassColorPick = s.glassColorPick;
-      // 页面实例被缓存，切换取色模式时需要重建已访问页面（同一槽位保留 State）
+      glassChanged = true;
+    }
+    if (s.glassEffect != _lastGlassEffect) {
+      _lastGlassEffect = s.glassEffect;
+      glassChanged = true;
+    }
+    if (glassChanged) {
+      // 页面实例被缓存，玻璃参数变化时需要重建已访问页面（同一槽位保留 State）
       for (final d in _pageCache.keys.toList()) {
         _pageCache[d] = _buildPage(d);
       }

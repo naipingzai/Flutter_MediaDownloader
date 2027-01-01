@@ -66,6 +66,10 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     _entries = List.of(widget.entries);
     _index = widget.initialIndex.clamp(0, _entries.length - 1);
     _loadFavorites();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _precacheAround(_index);
+    });
   }
 
   Future<void> _loadFavorites() async {
@@ -207,13 +211,32 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   }
 
   void _precacheAround(int i) {
-    for (final j in [i + 1, i - 1]) {
+    for (final j in [i, i + 1, i - 1]) {
       if (j < 0 || j >= _entries.length) continue;
       final e = _entries[j];
       _ensureAspect(e);
+      // 背景图（640 宽）与前景内容图（1600 宽）必须一起预缓存，
+      // 否则切页时低清背景会晚于内容图解码，出现背景后显示的问题
+      File? bg;
+      if (e.images.isNotEmpty) {
+        final idx = (_imgIdx[e.dir] ?? 0) % e.images.length;
+        bg = e.images[idx];
+      } else {
+        bg = e.cover;
+      }
+      if (bg != null) {
+        precacheImage(ResizeImage(FileImage(bg), width: 640), context);
+      }
+      final cover = e.cover;
+      if (cover != null) {
+        precacheImage(ResizeImage(FileImage(cover), width: 640), context);
+        precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
+      }
       for (final f in e.images.take(6)) {
         precacheImage(
             ResizeImage(FileImage(File(f.path)), width: 1600), context);
+        precacheImage(
+            ResizeImage(FileImage(File(f.path)), width: 640), context);
       }
     }
   }
@@ -667,7 +690,12 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     return PageView.builder(
       controller: ctrl,
       itemCount: len * 1000,
-      onPageChanged: (i) => setState(() => _imgIdx[e.dir] = i % len),
+      onPageChanged: (i) {
+        final idx = i % len;
+        setState(() => _imgIdx[e.dir] = idx);
+        precacheImage(
+            ResizeImage(FileImage(e.images[idx]), width: 640), context);
+      },
       itemBuilder: (context, i) => Center(
         child: Image.file(
           File(e.images[i % len].path),

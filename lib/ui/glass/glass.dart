@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/task_manager.dart';
 
-const int kGlassTransparency = 80; // 液态玻璃透明度固定 80（0 不透明 ~ 100 完全透明）
+const int kGlassTransparency = 80; // 默认玻璃透明度（对应 glassEffect = 20）
 const double kGlassRadius = 20;
 const double kGlassInnerRadius = 14;
 const double kGlassPillRadius = 999;
@@ -72,15 +72,15 @@ class GlassSpec {
   Color get neutralTint => darkBg ? Colors.black : Colors.white;
 
   factory GlassSpec.of(BuildContext context) {
-    final t = kGlassTransparency / 100.0;
-    final op = (1 - t).clamp(0.0, 1.0);
+    final s = TaskManager.instance.settings;
+    final op = (s.glassEffect.clamp(0, 100)) / 100.0;
     return GlassSpec(
       opacity: op,
       blurSigma: op * 12.0,
       fillAlpha: (op * 0.80).clamp(0.0, 1.0),
       borderAlpha: (op * 0.65).clamp(0.0, 1.0),
       darkBg: Theme.of(context).brightness == Brightness.dark,
-      colorPick: TaskManager.instance.settings.glassColorPick,
+      colorPick: s.glassColorPick,
     );
   }
 

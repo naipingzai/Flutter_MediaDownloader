@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
@@ -1272,6 +1273,15 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
     final showPreview =
         TaskManager.instance.settings.mediaPreviewStrip && _count > 1;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
+    // 各平台底部安全区/导航条差异较大，预览条分别留出额外上移间距
+    final previewExtra = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 30.0,
+      TargetPlatform.iOS => 26.0,
+      TargetPlatform.macOS => 24.0,
+      TargetPlatform.windows => 22.0,
+      TargetPlatform.linux => 22.0,
+      TargetPlatform.fuchsia => 16.0,
+    };
     return Scaffold(
       backgroundColor: NoGlass.mediaBackground,
       body: BackdropGroup(
@@ -1344,7 +1354,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
             Positioned(
               left: 12,
               right: 12,
-              bottom: safeBottom + 12,
+              bottom: safeBottom + previewExtra,
               child: Center(
                 child: GlassPreviewStrip(
                   thumbs: List<File?>.from(widget.images),
