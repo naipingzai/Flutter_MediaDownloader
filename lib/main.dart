@@ -8,7 +8,6 @@ import 'core/task_manager.dart';
 import 'ui/background.dart';
 import 'ui/blackout.dart';
 import 'ui/bootstrap_error.dart';
-import 'ui/glass/glass.dart';
 import 'ui/pages/main_page.dart';
 import 'ui/theme.dart';
 
@@ -48,9 +47,6 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache
     ..maximumSize = 2000
     ..maximumSizeBytes = 256 << 20;
-  try {
-    await GlassColorPickShader.ensureLoaded();
-  } catch (_) {}
   runApp(const MediaDownloaderApp());
 }
 

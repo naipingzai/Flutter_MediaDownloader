@@ -387,7 +387,12 @@ class _PostDetailPageState extends State<PostDetailPage>
   @override
   Widget build(BuildContext context) {
     final e = widget.entry;
-    return AppBackground(
+    return PopScope(
+      canPop: !_videoFullscreen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _videoFullscreen) _toggleFullscreen();
+      },
+      child: AppBackground(
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -467,6 +472,7 @@ class _PostDetailPageState extends State<PostDetailPage>
               e.videos.isNotEmpty)
             Positioned.fill(child: _fullscreenVideoLayer(context)),
         ],
+      ),
       ),
     );
   }

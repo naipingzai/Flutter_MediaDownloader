@@ -25,6 +25,7 @@ class AppBackgroundStore extends ChangeNotifier {
   ui.Image? _image;
   bool _hasImage = false;
   double? _imageLuminance;
+  Color? _imageColor;
   int _stamp = -1;
   bool _initialized = false;
   bool _loading = false;
@@ -36,6 +37,9 @@ class AppBackgroundStore extends ChangeNotifier {
   bool get hasImage => _hasImage;
   Color get color => _color;
   bool get dark => _dark;
+
+  /// 液态玻璃取色使用固定颜色：背景图平均色，无图时使用背景色预设
+  Color get glassPickColor => _imageColor ?? _color;
 
   void ensureInitialized() {
     if (_initialized) return;
@@ -97,6 +101,7 @@ class AppBackgroundStore extends ChangeNotifier {
       _image = null;
       _hasImage = false;
       _imageLuminance = null;
+      _imageColor = null;
       old?.dispose();
       _color = MediaBackdrop.bgColor;
       _dark = _computeDark();
@@ -111,6 +116,7 @@ class AppBackgroundStore extends ChangeNotifier {
       _image = null;
       _hasImage = false;
       _imageLuminance = null;
+      _imageColor = null;
       old?.dispose();
       _color = MediaBackdrop.bgColor;
       _dark = _computeDark();
@@ -120,6 +126,7 @@ class AppBackgroundStore extends ChangeNotifier {
     _stamp = stamp;
     try {
       double? luminance;
+      Color? averageColor;
       try {
         final preview = await ui.instantiateImageCodec(bytes, targetWidth: 64);
         final pf = await preview.getNextFrame();
@@ -127,7 +134,10 @@ class AppBackgroundStore extends ChangeNotifier {
             await pf.image.toByteData(format: ui.ImageByteFormat.rawRgba);
         pf.image.dispose();
         preview.dispose();
-        if (data != null) luminance = _avgLuminance(data);
+        if (data != null) {
+          luminance = _avgLuminance(data);
+          averageColor = _avgColor(data);
+        }
       } catch (_) {}
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1280);
       final frame = await codec.getNextFrame();
@@ -140,11 +150,29 @@ class AppBackgroundStore extends ChangeNotifier {
       _image = frame.image;
       _hasImage = true;
       _imageLuminance = luminance;
+      _imageColor = averageColor;
       _color = MediaBackdrop.bgColor;
       _dark = _computeDark();
       old?.dispose();
       notifyListeners();
     } catch (_) {}
+  }
+
+  static Color _avgColor(ByteData data) {
+    final bytes = data.buffer.asUint8List();
+    var r = 0;
+    var g = 0;
+    var b = 0;
+    var count = 0;
+    for (var i = 0; i + 3 < bytes.length; i += 4) {
+      r += bytes[i];
+      g += bytes[i + 1];
+      b += bytes[i + 2];
+      count++;
+    }
+    if (count == 0) return Colors.transparent;
+    return Color.fromARGB(
+        255, r ~/ count, g ~/ count, b ~/ count);
   }
 
   static double _avgLuminance(ByteData data) {
@@ -157,6 +185,19 @@ class AppBackgroundStore extends ChangeNotifier {
     }
     return count == 0 ? 0 : (sum / count) / 255.0;
   }
+}
+
+/// 让玻璃等依赖背景取色的组件在背景变化时自动重建
+class AppBackgroundScope extends InheritedNotifier<AppBackgroundStore> {
+  const AppBackgroundScope({
+    super.key,
+    required AppBackgroundStore store,
+    required super.child,
+  }) : super(notifier: store);
+
+  static AppBackgroundStore? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppBackgroundScope>()
+      ?.notifier;
 }
 
 /// 应用级背景：背景图与背景色共用同一渲染层，所有路由共享同一份解码结果
@@ -190,7 +231,7 @@ class AppBackground extends StatelessWidget {
                       child: const SizedBox.expand(),
                     ),
             ),
-            child,
+            AppBackgroundScope(store: store, child: child),
           ],
         );
       },

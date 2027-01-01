@@ -346,10 +346,15 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
                     max: 100,
                     divisions: 20,
                     label: '${_s.glassEffect}',
-                    onChanged: (v) =>
-                        setState(() => _s.glassEffect = v.round()),
+                    onChanged: (v) {
+                      final value = v.round();
+                      setState(() => _s.glassEffect = value);
+                      glassEffectPreview.value = value;
+                    },
                     onChangeEnd: (v) {
-                      setState(() => _s.glassEffect = v.round());
+                      final value = v.round();
+                      setState(() => _s.glassEffect = value);
+                      glassEffectPreview.value = value;
                       _save();
                     },
                   ),

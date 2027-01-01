@@ -66,13 +66,20 @@ class _MainPageState extends State<MainPage> {
     currentDest.value = _dest;
     _lastGlassColorPick = TaskManager.instance.settings.glassColorPick;
     _lastGlassEffect = TaskManager.instance.settings.glassEffect;
+    glassEffectPreview.value = _lastGlassEffect;
+    glassEffectPreview.addListener(_onGlassEffectPreview);
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
     mediaJumpRequest.addListener(_onMediaJump);
   }
 
+  void _onGlassEffectPreview() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    glassEffectPreview.removeListener(_onGlassEffectPreview);
     _sub?.cancel();
     _pendingBadge.dispose();
     mediaJumpRequest.removeListener(_onMediaJump);
@@ -98,6 +105,9 @@ class _MainPageState extends State<MainPage> {
     }
     if (s.glassEffect != _lastGlassEffect) {
       _lastGlassEffect = s.glassEffect;
+      if (glassEffectPreview.value != s.glassEffect) {
+        glassEffectPreview.value = s.glassEffect;
+      }
       glassChanged = true;
     }
     if (glassChanged) {

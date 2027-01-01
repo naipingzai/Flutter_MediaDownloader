@@ -1,9 +1,10 @@
-import 'dart:ui' as ui show FragmentProgram, ImageFilter;
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 import '../../core/task_manager.dart';
+import '../background.dart';
 
 const int kGlassTransparency = 80; // 默认玻璃透明度（对应 glassEffect = 20）
 const double kGlassRadius = 20;
@@ -79,9 +80,11 @@ class GlassSpec {
     final effect = (s.glassEffect.clamp(0, 100)) / 100.0;
     return GlassSpec(
       opacity: op,
+      // 强度越高：磨砂模糊更强、边缘折射感更明显；填充透明度保持固定，
+      // 不会因为强度调高而发白或不透明
       blurSigma: effect * 12.0,
       fillAlpha: (op * 0.80).clamp(0.0, 1.0),
-      borderAlpha: (op * 0.65).clamp(0.0, 1.0),
+      borderAlpha: (op * 0.65 * (0.75 + 1.25 * effect)).clamp(0.0, 1.0),
       darkBg: Theme.of(context).brightness == Brightness.dark,
       colorPick: s.glassColorPick,
     );
@@ -93,46 +96,6 @@ class GlassSpec {
         0.55,
       )!
           .withValues(alpha: borderAlpha * factor);
-}
-
-/// 液态玻璃动态取色：使用 GPU fragment shader 对玻璃后方逐像素采样取色。
-/// 仅在 Impeller 渲染后端可用（ImageFilter.shader 要求）；不可用时回退为逐像素模糊。
-class GlassColorPickShader {
-  GlassColorPickShader._();
-
-  static ui.FragmentProgram? _program;
-  static bool _loadAttempted = false;
-
-  static bool get supported => ui.ImageFilter.isShaderFilterSupported;
-
-  static Future<void> ensureLoaded() async {
-    if (_loadAttempted) return;
-    _loadAttempted = true;
-    if (!supported) return;
-    try {
-      _program = await ui.FragmentProgram.fromAsset(
-        'shaders/glass_color_pick.frag',
-      );
-    } catch (_) {
-      _program = null;
-    }
-  }
-
-  /// [strength] = glassEffect / 100，[sigma] = 模糊 sigma（0 表示只逐像素取色）
-  static ui.ImageFilter? createFilter(double strength, double sigma) {
-    if (!supported) return null;
-    final program = _program;
-    if (program == null) return null;
-    try {
-      final shader = program.fragmentShader();
-      // u_size 由引擎自动填充；按名称设置避免依赖 uniform 声明顺序
-      shader.getUniformFloat('u_strength').set(strength.clamp(0.0, 1.0));
-      shader.getUniformFloat('u_sigma').set(sigma < 0 ? 0 : sigma);
-      return ui.ImageFilter.shader(shader);
-    } catch (_) {
-      return null;
-    }
-  }
 }
 
 class _GlassNest extends InheritedWidget {
@@ -176,14 +139,19 @@ class GlassSurface extends StatelessWidget {
     final factor = enabled ? 1.0 : kGlassDisabledStrength;
     final borderRadius = glassShapeRadius(shape);
     final pick = spec.colorPick && tintColor == null;
-    final tint = tintColor ?? spec.neutralTint;
+    // 玻璃取色：从背景图取一个固定颜色（平均色，无图时用背景色预设）作为玻璃底色，
+    // 其余模糊/填充/描边逻辑与普通玻璃完全一致，不做其他调整
+    final scopeStore = AppBackgroundScope.maybeOf(context);
+    final pickedColor =
+        (scopeStore ?? AppBackgroundStore.instance).glassPickColor;
+    final tint = tintColor ?? (pick ? pickedColor : spec.neutralTint);
     final ancestorBlurs = _GlassNest.of(context);
     final canBlur = blur && !ancestorBlurs && spec.blurSigma > 0.01;
     Widget body = Container(
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        color: pick ? null : tint.withValues(alpha: spec.fillAlpha * factor),
+        color: tint.withValues(alpha: spec.fillAlpha * factor),
         border: border
             ? Border.all(
                 color: spec.borderColor(scheme, factor: factor), width: 1)
@@ -191,29 +159,7 @@ class GlassSurface extends StatelessWidget {
       ),
       child: child,
     );
-    if (pick) {
-      // 嵌套在已启用模糊/取色的玻璃内时不再叠加滤镜：直接透出父玻璃已处理过的
-      // 背景，避免二次取色把颜色算错
-      if (!ancestorBlurs) {
-        final sigma = canBlur ? spec.blurSigma : 0.0;
-        final pickFilter =
-            GlassColorPickShader.createFilter(spec.opacity, sigma);
-        // 逐像素取色走 fragment shader；不支持 shader filter 的旧后端回退为
-        // 逐像素模糊透出后方内容（不做固定矩阵调色）
-        final filter = pickFilter ??
-            (canBlur
-                ? ui.ImageFilter.blur(
-                    sigmaX: spec.blurSigma,
-                    sigmaY: spec.blurSigma,
-                  )
-                : null);
-        if (filter != null) {
-          // 取色滤镜与普通模糊滤镜不同，不能与 BackdropGroup 内的普通玻璃共用
-          // 同一个 backdrop key（否则引擎只做一次过滤会把颜色算错），保持独立模糊
-          body = BackdropFilter(filter: filter, child: body);
-        }
-      }
-    } else if (canBlur) {
+    if (canBlur) {
       body = BackdropFilter.grouped(
         filter: ui.ImageFilter.blur(
           sigmaX: spec.blurSigma,

@@ -23,5 +23,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  shaders:
-    - shaders/glass_color_pick.frag

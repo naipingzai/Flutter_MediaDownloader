@@ -76,6 +76,8 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       PageController(initialPage: widget.initialIndex);
   DateTime _lastWheel = DateTime.now();
   int _index = 0;
+  int _playToken = 0;
+  String? _openedVideoPath;
 
   @override
   void initState() {
@@ -181,12 +183,28 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   Future<void> _playCurrent() async {
     final player = _player;
     if (player == null) return;
+    final token = ++_playToken;
     final e = _current;
     if (_hasVideo(e)) {
       _ensureAspect(e);
-      await player.open(mk.Media(e.videos.first.path));
-      _captureActiveVideoAspect();
+      final path = e.videos.first.path;
+      if (_openedVideoPath != path) {
+        // 切换视频时先隐藏旧画面（显示封面），等新视频打开后再显示，
+        // 避免尺寸/内容错位和按钮区域闪烁
+        if (_openedVideoPath != null && mounted) {
+          setState(() => _openedVideoPath = null);
+        } else {
+          _openedVideoPath = null;
+        }
+        await player.open(mk.Media(path));
+        if (!mounted || token != _playToken || _current.dir != e.dir) return;
+        _openedVideoPath = path;
+        _captureActiveVideoAspect();
+        if (mounted) setState(() {});
+      }
+      await player.play();
     } else {
+      _openedVideoPath = null;
       await player.pause();
     }
   }
@@ -209,6 +227,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     if (!mounted) return;
     final e = _activeEntry;
     if (!_hasVideo(e) || _aspectByDir.containsKey(e.dir)) return;
+    if (_openedVideoPath != e.videos.first.path) return;
     final player = _player;
     if (player == null) return;
     final aspect = videoDisplayAspect(player.state.videoParams);
@@ -331,7 +350,12 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_videoFullscreen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _videoFullscreen) _toggleFullscreen();
+      },
+      child: Scaffold(
       backgroundColor: NoGlass.mediaBackground,
       body: BackdropGroup(
         child: Stack(
@@ -406,6 +430,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         ],
       ),
       ),
+    ),
     );
   }
 
@@ -502,6 +527,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           bottom: 0,
           child: NoGlass.bottomScrim(height: 220),
         ),
+        if (_hasVideo(e) && active) _videoControlsOverlay(context, e),
         Positioned(
           left: 16,
           right: 16,
@@ -658,23 +684,57 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     return NoGlass.darkBackdrop(image: img, cacheWidth: 640);
   }
 
+  Widget _videoControlsOverlay(BuildContext context, MediaEntry e) {
+    final aspect = _aspectByDir[e.dir];
+    if (_player == null || _videoFullscreen || aspect == null || aspect <= 0) {
+      return const SizedBox.shrink();
+    }
+    final size = MediaQuery.sizeOf(context);
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    var bottomInset = 6.0;
+    final screenAspect = size.width / size.height;
+    final vh = aspect >= screenAspect ? size.width / aspect : size.height;
+    bottomInset += (size.height - vh) / 2;
+    // 竖屏视频铺满高度时，控制条避让底部信息玻璃条
+    final barReserve = 64.0 + safeBottom;
+    if (bottomInset < barReserve) bottomInset = barReserve;
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: bottomInset,
+      child: IgnorePointer(
+        ignoring: !_controlsVisible,
+        child: AnimatedOpacity(
+          opacity: _controlsVisible ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: VideoSeekControls(
+            player: _player!,
+            foreground: Colors.white,
+            darkGlass: true,
+            onFullscreen: _toggleFullscreen,
+            onInteraction: () {
+              if (!_controlsVisible) {
+                setState(() => _controlsVisible = true);
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _mediaForeground(MediaEntry e, {required bool active}) {
     if (_hasVideo(e)) {
-      final contentPadding = EdgeInsets.only(
-        top: 56 + MediaQuery.paddingOf(context).top,
-        bottom: 176 + MediaQuery.paddingOf(context).bottom,
-      );
       final poster = e.cover;
       final aspect = _aspectByDir[e.dir];
       if (aspect == null) {
-        return Positioned.fill(
-          child: Padding(
-            padding: contentPadding,
-            child: const Center(child: GlassLoadingBox()),
-          ),
+        return const Positioned.fill(
+          child: Center(child: GlassLoadingBox()),
         );
       }
       final lockedAspect = aspect;
+      final showingVideo =
+          _openedVideoPath == e.videos.first.path && !_videoFullscreen;
       Widget media;
       if (!active ||
           _videoFullscreen ||
@@ -686,7 +746,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
             if (poster != null)
               Image.file(
                 File(poster.path),
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 cacheWidth: 1600,
                 gaplessPlayback: true,
                 errorBuilder: (_, __, ___) => _blackFill(),
@@ -716,47 +776,24 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      mkv.Video(
-                        controller: _controller!,
-                        controls: mkv.NoVideoControls,
-                        fit: BoxFit.contain,
-                        fill: Colors.transparent,
-                      ),
-                      if (!ready)
+                      if (showingVideo && ready)
+                        mkv.Video(
+                          controller: _controller!,
+                          controls: mkv.NoVideoControls,
+                          fit: BoxFit.contain,
+                          fill: Colors.transparent,
+                        ),
+                      if (!showingVideo || !ready)
                         Positioned.fill(
                           child: poster != null
                               ? Image.file(
                                   File(poster.path),
-                                  fit: BoxFit.cover,
+                                  fit: BoxFit.contain,
                                   cacheWidth: 1600,
                                   gaplessPlayback: true,
                                   errorBuilder: (_, __, ___) => _blackFill(),
                                 )
                               : _blackFill(),
-                        ),
-                      if (_player != null)
-                        Positioned(
-                          left: 6,
-                          right: 6,
-                          bottom: 6,
-                          child: IgnorePointer(
-                            ignoring: !_controlsVisible,
-                            child: AnimatedOpacity(
-                              opacity: _controlsVisible ? 1 : 0,
-                              duration: const Duration(milliseconds: 180),
-                              child: VideoSeekControls(
-                                player: _player!,
-                                foreground: Colors.white,
-                                darkGlass: true,
-                                onFullscreen: _toggleFullscreen,
-                                onInteraction: () {
-                                  if (!_controlsVisible) {
-                                    setState(() => _controlsVisible = true);
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
                         ),
                     ],
                   );
@@ -766,14 +803,12 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           ),
         );
       }
+      // 瀑布流媒体区域铺满屏幕、不做边框和额外留白；按比例最大化显示
       return Positioned.fill(
-        child: Padding(
-          padding: contentPadding,
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: lockedAspect,
-              child: media,
-            ),
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: lockedAspect,
+            child: media,
           ),
         ),
       );
@@ -785,15 +820,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         ),
       );
     }
-    return Positioned.fill(
-      child: Padding(
-        padding: EdgeInsets.only(
-          top: 56 + MediaQuery.paddingOf(context).top,
-          bottom: 72 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: Center(child: _imageBody(e)),
-      ),
-    );
+    return Positioned.fill(child: _imageBody(e));
   }
 
   Widget _imageBody(MediaEntry e) {

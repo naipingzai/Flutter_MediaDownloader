@@ -143,67 +143,76 @@ class _VideoSeekControlsState extends State<VideoSeekControls> {
                 );
               },
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CompactIconButton(
-                  tooltip: '快退 ${widget.step} 秒',
-                  icon: Icons.fast_rewind,
-                  color: fg,
-                  glass: false,
-                  size: kGlassMediaControlSize,
-                  iconSize: 26,
-                  onPressed: () {
-                    _poke();
-                    _seekRel(-widget.step);
-                  },
-                ),
-                const SizedBox(width: 14),
-                CompactIconButton(
-                  tooltip: playing ? '暂停' : '播放',
-                  icon: playing
-                      ? Icons.pause_circle_outline
-                      : Icons.play_circle_outline,
-                  color: fg,
-                  glass: false,
-                  size: kGlassMediaPrimarySize,
-                  iconSize: 34,
-                  onPressed: () {
-                    _poke();
-                    _togglePlay();
-                  },
-                ),
-                const SizedBox(width: 14),
-                CompactIconButton(
-                  tooltip: '快进 ${widget.step} 秒',
-                  icon: Icons.fast_forward,
-                  color: fg,
-                  glass: false,
-                  size: kGlassMediaControlSize,
-                  iconSize: 26,
-                  onPressed: () {
-                    _poke();
-                    _seekRel(widget.step);
-                  },
-                ),
-                if (widget.onFullscreen != null) ...[
-                  const SizedBox(width: 14),
-                  CompactIconButton(
-                    tooltip: widget.isFullscreen ? '退出全屏' : '全屏',
-                    icon: widget.isFullscreen
-                        ? Icons.fullscreen_exit
-                        : Icons.fullscreen,
-                    color: fg,
-                    glass: false,
-                    size: kGlassMediaControlSize,
-                    iconSize: 26,
-                    onPressed: () {
-                      _poke();
-                      widget.onFullscreen!();
-                    },
+            SizedBox(
+              height: kGlassMediaPrimarySize,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CompactIconButton(
+                        tooltip: '快退 ${widget.step} 秒',
+                        icon: Icons.fast_rewind,
+                        color: fg,
+                        glass: false,
+                        size: kGlassMediaControlSize,
+                        iconSize: 26,
+                        onPressed: () {
+                          _poke();
+                          _seekRel(-widget.step);
+                        },
+                      ),
+                      const SizedBox(width: 14),
+                      CompactIconButton(
+                        tooltip: playing ? '暂停' : '播放',
+                        icon: playing
+                            ? Icons.pause_circle_outline
+                            : Icons.play_circle_outline,
+                        color: fg,
+                        glass: false,
+                        size: kGlassMediaPrimarySize,
+                        iconSize: 34,
+                        onPressed: () {
+                          _poke();
+                          _togglePlay();
+                        },
+                      ),
+                      const SizedBox(width: 14),
+                      CompactIconButton(
+                        tooltip: '快进 ${widget.step} 秒',
+                        icon: Icons.fast_forward,
+                        color: fg,
+                        glass: false,
+                        size: kGlassMediaControlSize,
+                        iconSize: 26,
+                        onPressed: () {
+                          _poke();
+                          _seekRel(widget.step);
+                        },
+                      ),
+                    ],
                   ),
+                  if (widget.onFullscreen != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: CompactIconButton(
+                        tooltip: widget.isFullscreen ? '退出全屏' : '全屏',
+                        icon: widget.isFullscreen
+                            ? Icons.fullscreen_exit
+                            : Icons.fullscreen,
+                        color: fg,
+                        glass: false,
+                        size: kGlassMediaControlSize,
+                        iconSize: 26,
+                        onPressed: () {
+                          _poke();
+                          widget.onFullscreen!();
+                        },
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ],
         );
