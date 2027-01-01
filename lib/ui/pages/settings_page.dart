@@ -208,9 +208,9 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
       child: ListView(
       controller: _scrollCtrl,
       padding: EdgeInsets.fromLTRB(
-          16,
+          kPageMargin,
           kToolbarHeight + PageInset.topOf(context) + 16,
-          16,
+          kPageMargin,
           16 + DockSpace.of(context)),
       children: [
         _section(context, '外观', Icons.palette_outlined, [
@@ -553,7 +553,7 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
           ),
         ),
         CardBox(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,

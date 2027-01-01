@@ -153,9 +153,9 @@ class _HistoryListViewState extends State<HistoryListView> {
         child: ListView.builder(
           controller: _scrollCtrl,
           padding: EdgeInsets.fromLTRB(
-              16,
+              kPageMargin,
               kToolbarHeight + PageInset.topOf(context),
-              16,
+              kPageMargin,
               12 + DockSpace.of(context)),
           itemCount: items.length,
           itemBuilder: (context, i) {

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// 所有主页/详情页统一的页面左右边距
+const double kPageMargin = 12;
+
 /// 全屏查看媒体时隐藏/恢复系统状态栏与导航栏（不改变屏幕方向）
 Future<void> setImmersiveSystemUi(bool immersive) async {
   try {

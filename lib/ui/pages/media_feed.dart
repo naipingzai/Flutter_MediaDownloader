@@ -568,8 +568,8 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         ),
         if (_hasVideo(e) && active) _videoControlsOverlay(context, e),
         Positioned(
-          left: 16,
-          right: 16,
+          left: 12,
+          right: 12,
           bottom: 14 + MediaQuery.paddingOf(context).bottom,
           child: Material(
             type: MaterialType.transparency,
@@ -738,8 +738,8 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     final barReserve = 64.0 + safeBottom;
     if (bottomInset < barReserve) bottomInset = barReserve;
     return Positioned(
-      left: 16,
-      right: 16,
+      left: 12,
+      right: 12,
       bottom: bottomInset,
       child: IgnorePointer(
         ignoring: !_controlsVisible,

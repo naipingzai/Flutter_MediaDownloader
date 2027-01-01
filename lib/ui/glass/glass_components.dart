@@ -587,7 +587,7 @@ class SettingTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: GlassSurface(
         shape: GlassShape.panel,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         blur: false,
         child: child,
       ),

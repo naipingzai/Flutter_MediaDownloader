@@ -623,8 +623,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                 ? GridView.builder(
                     controller: _worksCtrl,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                        16, topInset, 16, 54 + DockSpace.of(context)),
+                    padding: EdgeInsets.fromLTRB(kPageMargin, topInset,
+                        kPageMargin, 54 + DockSpace.of(context)),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: cols,
                       mainAxisSpacing: 6,
@@ -640,8 +640,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                   )
                 : ListView.builder(
                     controller: _worksCtrl,
-                    padding: EdgeInsets.fromLTRB(
-                        16, topInset, 16, 54 + DockSpace.of(context)),
+                    padding: EdgeInsets.fromLTRB(kPageMargin, topInset,
+                        kPageMargin, 54 + DockSpace.of(context)),
                     itemCount: entries.length,
                     itemBuilder: (context, i) => Padding(
                       padding: const EdgeInsets.only(bottom: 6),
@@ -652,8 +652,8 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         ),
         ),
         Positioned(
-          left: 20,
-          right: 20,
+          left: kPageMargin,
+          right: kPageMargin,
           bottom: dockBottom + 58 + 6,
           child: Material(
             key: const Key('author_bar'),
@@ -721,9 +721,9 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                 controller: _authorsCtrl,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
-                    16,
+                    kPageMargin,
                     kToolbarHeight + PageInset.topOf(context),
-                    16,
+                    kPageMargin,
                     12 + DockSpace.of(context)),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
@@ -738,9 +738,9 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             : ListView.builder(
                 controller: _authorsCtrl,
                 padding: EdgeInsets.fromLTRB(
-                    16,
+                    kPageMargin,
                     kToolbarHeight + PageInset.topOf(context),
-                    16,
+                    kPageMargin,
                     12 + DockSpace.of(context)),
                 itemCount: groups.length,
                 itemBuilder: (context, i) => Padding(

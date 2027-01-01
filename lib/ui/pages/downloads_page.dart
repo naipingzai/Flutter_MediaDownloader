@@ -247,7 +247,7 @@ class _DownloadsViewState extends State<DownloadsView> {
           if (hasFailedBanner)
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  16, kToolbarHeight + PageInset.topOf(context), 16, 6),
+                  kPageMargin, kToolbarHeight + PageInset.topOf(context), kPageMargin, 6),
               child: GlassSurface(
                 shape: GlassShape.inner,
                 tintColor: scheme.error,

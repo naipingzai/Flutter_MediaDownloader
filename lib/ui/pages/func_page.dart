@@ -474,9 +474,9 @@ class _FuncViewState extends State<FuncView> {
         child: ListView.builder(
         controller: _scrollCtrl,
         padding: EdgeInsets.fromLTRB(
-            16,
+            kPageMargin,
             kToolbarHeight + PageInset.topOf(context) + 16,
-            16,
+            kPageMargin,
             16 + DockSpace.of(context)),
         itemCount: _feed.length + 1,
         itemBuilder: (context, index) {

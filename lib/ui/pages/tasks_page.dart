@@ -231,7 +231,7 @@ class _TaskListViewState extends State<TaskListView> {
       child: ListView.builder(
         controller: _scrollCtrl,
         padding: EdgeInsets.fromLTRB(
-            16, widget.topPadding, 16, 12 + DockSpace.of(context)),
+            kPageMargin, widget.topPadding, kPageMargin, 12 + DockSpace.of(context)),
         itemCount: count,
         itemBuilder: (context, index) {
           if (hasHeader && index == 0) {

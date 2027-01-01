@@ -638,7 +638,7 @@ class _PostDetailPageState extends State<PostDetailPage>
         (areaWidth * MediaQuery.devicePixelRatioOf(context)).round();
     Widget coverImage() => Image.memory(
           cover!,
-          fit: BoxFit.contain,
+          fit: BoxFit.cover,
           cacheWidth: cacheWidth,
           gaplessPlayback: true,
         );
@@ -653,7 +653,7 @@ class _PostDetailPageState extends State<PostDetailPage>
             mkv.Video(
               controller: controller,
               controls: mkv.NoVideoControls,
-              fit: BoxFit.contain,
+              fit: BoxFit.cover,
               fill: Colors.black,
             ),
             if (showCover)
@@ -953,11 +953,11 @@ class _PostDetailPageState extends State<PostDetailPage>
     final linksEmpty = e.authorUrl.isEmpty && widget.entry.workUrl.isEmpty;
     return BackdropGroup(
       child: ListView(
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(kPageMargin, 12, kPageMargin,
+          24 + MediaQuery.paddingOf(context).bottom),
       children: [
         CardBox(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1004,7 +1004,7 @@ class _PostDetailPageState extends State<PostDetailPage>
         ),
         const SizedBox(height: 12),
         CardBox(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 12),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1031,7 +1031,7 @@ class _PostDetailPageState extends State<PostDetailPage>
         if (e.comments.isNotEmpty) ...[
           const SizedBox(height: 12),
           CardBox(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

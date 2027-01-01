@@ -64,6 +64,7 @@ lib/ui/
 | 深色背景 | 背景图平均亮度（无图时取背景色预设亮度）< 0.45 时切换深色主题（surface / 卡片 / 文字 / 描边 / 错误色），中性玻璃同步使用黑色 tint |
 | 媒体画面 | 图片、视频画面保持不透明或纯黑底；深色媒体场景显式传黑色 tint，不受背景预设影响 |
 | 液态玻璃红线 | 液态玻璃是项目核心视觉效果，任何性能优化不得移除或降级 `BackdropFilter` 模糊、取色滤镜、填充与描边；只能通过 `BackdropGroup` 共享模糊、嵌套玻璃跳过内层模糊、减少无谓重建与层数等方式优化 |
+| 页面边距统一 | 首页 / 下载进度 / 下载记录 / 媒体库 / 设置 / 详情页统一左右页面边距 `kPageMargin = 12`；`_PaddedView` 不再额外叠加水平 padding，卡片内边距同步收紧（设置分组 10/8、设置行 8/7、详情信息卡 12、媒体/评论卡 8~10） |
 
 ## 2. 参数系统（GlassSpec）
 
@@ -478,7 +479,7 @@ lib/ui/
 | 卡片 | 内容 |
 |---|---|
 | 信息卡 | 作者头像 44 圆 + 昵称/时间、标题、描述、作者/作品链接；显隐按钮 `CompactIconButton`；链接行内 `CompactIconButton` |
-| 媒体卡 | 视频框（`ClipRRect(kRadiusMedia)` + 黑底）：比例在后台 isolate 由 `VideoMeta` / `videoParams` 从视频文件解析，完成前显示居中 `GlassLoadingBox`；播放器打开后在后台截取视频封面帧（全黑帧自动跳过并换时间点），封面与视频同比例，开始播放后隐藏封面显示 `mkv.Video`，不使用动态封面；视频下边缘内嵌单个 `VideoSeekControls` 液态玻璃框（进度条 + 快退/播放暂停/快进/全屏）、分集 `GlassChip`、音频行（`GlassSurface(panel, tintColor: active ? primary : null, padding 12/6)`）、图片网格（`kRadiusMedia`，完整显示时背景为 `DarkBlurBackdrop`） |
+| 媒体卡 | 视频框（`ClipRRect(kRadiusMedia)` + 黑底）：比例在后台 isolate 由 `VideoMeta` / `videoParams` 从视频文件解析，完成前显示居中 `GlassLoadingBox`；播放器打开后在后台截取视频封面帧（全黑帧自动跳过并换时间点），封面与视频同比例，视频与封面统一 `BoxFit.cover` 直接填满媒体框不再留左右黑边，开始播放后隐藏封面显示 `mkv.Video`，不使用动态封面；视频下边缘内嵌单个 `VideoSeekControls` 液态玻璃框（进度条 + 快退/播放暂停/快进/全屏）、分集 `GlassChip`、音频行（`GlassSurface(panel, tintColor: active ? primary : null, padding 12/6)`）、图片网格（`kRadiusMedia`，完整显示时背景为 `DarkBlurBackdrop`） |
 | 评论卡 | 评论列表与头像圆 |
 
 - 全屏图片查看器（`ImageViewerPage`，`glassPageRoute`）：

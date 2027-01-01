@@ -579,7 +579,7 @@ class _PaddedView extends StatelessWidget {
     this.actions,
     this.narrowBack = false,
     this.onNarrowBack,
-    this.bodyPadding = const EdgeInsets.fromLTRB(8, 0, 8, 16),
+    this.bodyPadding = EdgeInsets.zero,
   });
 
   final String? title;
