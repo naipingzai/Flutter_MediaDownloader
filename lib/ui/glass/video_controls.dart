@@ -33,6 +33,8 @@ class VideoSeekControls extends StatefulWidget {
     this.step = 10,
     this.onInteraction,
     this.darkGlass = false,
+    this.onFullscreen,
+    this.isFullscreen = false,
   });
 
   final mk.Player player;
@@ -43,6 +45,8 @@ class VideoSeekControls extends StatefulWidget {
 
   final VoidCallback? onInteraction;
   final bool darkGlass;
+  final VoidCallback? onFullscreen;
+  final bool isFullscreen;
 
   @override
   State<VideoSeekControls> createState() => _VideoSeekControlsState();
@@ -182,6 +186,23 @@ class _VideoSeekControlsState extends State<VideoSeekControls> {
                     _seekRel(widget.step);
                   },
                 ),
+                if (widget.onFullscreen != null) ...[
+                  const SizedBox(width: 14),
+                  CompactIconButton(
+                    tooltip: widget.isFullscreen ? '退出全屏' : '全屏',
+                    icon: widget.isFullscreen
+                        ? Icons.fullscreen_exit
+                        : Icons.fullscreen,
+                    color: fg,
+                    glass: false,
+                    size: kGlassMediaControlSize,
+                    iconSize: 26,
+                    onPressed: () {
+                      _poke();
+                      widget.onFullscreen!();
+                    },
+                  ),
+                ],
               ],
             ),
           ],

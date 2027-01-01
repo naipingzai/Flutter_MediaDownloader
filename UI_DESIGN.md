@@ -280,7 +280,7 @@ lib/ui/
 | 进度条 | 轨道高 3、滑块半径 7、overlay 14；active fg，inactive fg alpha 0.25；拖动中显示本地值，松手提交 `seek` |
 | 按钮行 | 快退 44/26、播放暂停 52/34、快进 44/26，间距 14，全部 `CompactIconButton(glass: false)` |
 | 使用 | 详情页媒体卡（中性玻璃、前景 `scheme.primary`）；瀑布流（`darkGlass: true`、前景白色） |
-| 显隐 | 默认常显，点击视频画面切换显隐 |
+| 显隐 | 默认常显，点击视频画面切换显隐；详情页与瀑布流均内嵌在视频框下边缘，单个玻璃框包含进度条、快退/播放暂停/快进/全屏按钮；全屏不修改屏幕方向，铺满全屏并隐藏系统栏 |
 
 ### 4.15 GlassLoadingBox / runWithGlassLoading（居中等待提示）
 
@@ -478,13 +478,13 @@ lib/ui/
 | 卡片 | 内容 |
 |---|---|
 | 信息卡 | 作者头像 44 圆 + 昵称/时间、标题、描述、作者/作品链接；显隐按钮 `CompactIconButton`；链接行内 `CompactIconButton` |
-| 媒体卡 | 视频框（`ClipRRect(kRadiusMedia)` + 黑底）：比例在后台 isolate 由 `VideoMeta` / `videoParams` 从视频文件解析，完成前显示居中 `GlassLoadingBox`；播放器打开后在后台截取视频封面帧（全黑帧自动跳过并换时间点），封面与视频同比例，开始播放后隐藏封面显示 `mkv.Video`，不使用动态封面；下方 `VideoSeekControls`、分集 `GlassChip`、音频行（`GlassSurface(panel, tintColor: active ? primary : null, padding 12/6)`）、图片网格（`kRadiusMedia`，完整显示时背景为 `DarkBlurBackdrop`） |
+| 媒体卡 | 视频框（`ClipRRect(kRadiusMedia)` + 黑底）：比例在后台 isolate 由 `VideoMeta` / `videoParams` 从视频文件解析，完成前显示居中 `GlassLoadingBox`；播放器打开后在后台截取视频封面帧（全黑帧自动跳过并换时间点），封面与视频同比例，开始播放后隐藏封面显示 `mkv.Video`，不使用动态封面；视频下边缘内嵌单个 `VideoSeekControls` 液态玻璃框（进度条 + 快退/播放暂停/快进/全屏）、分集 `GlassChip`、音频行（`GlassSurface(panel, tintColor: active ? primary : null, padding 12/6)`）、图片网格（`kRadiusMedia`，完整显示时背景为 `DarkBlurBackdrop`） |
 | 评论卡 | 评论列表与头像圆 |
 
 - 全屏图片查看器（`ImageViewerPage`，`glassPageRoute`）：
   - 与瀑布流统一：固定在下层的当前图暗化背景 + `PageView.builder(itemCount: images.length * 1000)` 无限循环横滑，初始页 `len * 500 + initial`，`onPageChanged` 取模更新页码与背景。
   - 图片无圆角、无内边距框，`SizedBox.expand` + `Image.file(fit: BoxFit.contain)`；实况图页可叠加视频播放。
-  - 单击画面切换纯净显示：背景置黑、隐藏顶部返回/页码与底部预览条，仅保留居中媒体文件；再次单击恢复，系统返回键与顶部返回键退出页面。
+  - 单击画面切换纯净显示：背景置黑、隐藏顶部返回/页码、底部预览条以及系统状态栏/导航栏，仅保留居中媒体文件；再次单击恢复。`PageView` 使用固定 key 且背景组件类型保持不变，切换纯净显示时保持当前图片不跳回首张；系统返回键与顶部返回键退出页面（退出时恢复系统栏）。
   - 顶部 SafeArea：左 `GlassBackButton`（42×42），右页码 `GlassSurface(pill, padding 12/6)` 白色 13 w600。
   - 底部 `GlassPreviewStrip`；点击缩略图按最短路径 `animateToPage` 切换；底部位置上移按平台预留：Android `safeBottom + 30`、iOS `safeBottom + 26`、macOS `safeBottom + 24`、Windows/Linux `safeBottom + 22`、Fuchsia `safeBottom + 16`。
   - 性能：进入页面/切换时预缓存前后页图片（前景 1600 宽、模糊背景 640 宽），避免切换时黑屏；玻璃控件共享同一 `BackdropGroup` 减少重复模糊。
@@ -498,7 +498,7 @@ lib/ui/
 |---|---|
 | 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（黑色底 + 当前图高斯模糊暗化；与前景 1600 宽图一起在 `_precacheAround` 预缓存，避免切页时背景晚显示） |
 | 前景媒体 | 顶部留白 `56 + safeTop`；底部留白图片 `72 + safeBottom`、视频 `176 + safeBottom`；视频 `mkv.Video` 黑底 `BoxFit.contain`；图片横向 PageView |
-| 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)`，`left/right 24`，`bottom: 72 + safeBottom`，`AnimatedOpacity` 180ms + `IgnorePointer` |
+| 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)` 统一进度条+按钮+全屏按钮，内嵌在视频框下边缘（`left/right/bottom 6`），`AnimatedOpacity` 180ms + `IgnorePointer`；全屏为同页面全屏覆盖层，不修改屏幕方向、铺满全屏并隐藏系统栏 |
 | 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；左侧头像 32（黑色 0.25 底，点击跳转作者）；中间作者名 13 w600 + 描述 12（可展开 2 行/20 行）；右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)` |
 | 顶部 | 左 `GlassBackButton`；中间页码 `GlassSurface(pill, padding 12/6)`；右侧占位 42 保持居中 |
 
@@ -527,7 +527,7 @@ lib/ui/
 | 页面路由 | `glassPageRoute` 纯水平滑动：进入 240ms、退出 200ms `easeOutCubic`，无淡入透明叠加 |
 | 媒体库层级切换 | 横向 PageView 同步滑动：进入整体左移 260ms，退出整体右移 220ms，`Clip.hardEdge` |
 | 全屏媒体切换 | 横向拖动跟手滑动（当前页与相邻页同步位移，首尾边缘阻尼），松手按阈值/速度切换或 240ms `easeOutCubic` 回弹；点击预览条滑动切换；外层 `ClipRect` 裁切避免边缘亮边 |
-| 视频控制条 | 默认常显，点击画面切换显隐（`AnimatedOpacity` 180ms + `IgnorePointer`） |
+| 视频控制条 | 默认常显，点击画面切换显隐（`AnimatedOpacity` 180ms + `IgnorePointer`）；详情页与瀑布流统一为视频下边缘的单个液态玻璃框，含进度条、快退/播放暂停/快进、全屏按钮；全屏不改变屏幕方向，铺满全屏并隐藏系统状态栏/导航栏 |
 | 禁用态 | 不缩放、无点击响应；图标 38% alpha，玻璃强度 0.45 |
 | 提示 | 图标按钮保留 `Tooltip` |
 | 息屏显示 | 首页右上角按钮开启前台保活并进入纯黑全屏覆盖层（`BlackoutOverlay`）；黑屏期间点击任意位置退出并恢复亮屏，应用与下载服务继续运行；Android/iOS 隐藏系统栏，iOS 同时隐藏底部小横条 |

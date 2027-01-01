@@ -18,6 +18,7 @@ import '../background.dart';
 import '../glass/glass_components.dart';
 import '../no_glass/no_glass_components.dart';
 import '../popups/toast.dart';
+import '../ui_utils.dart';
 
 class PostDetailPage extends StatefulWidget {
   const PostDetailPage({super.key, required this.entry, this.allowFeed = true});
@@ -51,9 +52,21 @@ class _PostDetailPageState extends State<PostDetailPage>
 
   bool _controlsVisible = true;
   bool _exporting = false;
+  bool _videoFullscreen = false;
 
   void _toggleVideoControls() {
     setState(() => _controlsVisible = !_controlsVisible);
+  }
+
+  void _toggleFullscreen() {
+    if (_player == null || _videoController == null) return;
+    final next = !_videoFullscreen;
+    setState(() {
+      _videoFullscreen = next;
+      _controlsVisible = true;
+    });
+    // 只铺满全屏并隐藏系统栏，不修改屏幕方向
+    unawaited(setImmersiveSystemUi(next));
   }
 
   Future<void> _exportMedia() async {
@@ -305,6 +318,7 @@ class _PostDetailPageState extends State<PostDetailPage>
 
   @override
   void dispose() {
+    if (_videoFullscreen) unawaited(setImmersiveSystemUi(false));
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
     _playingSub?.cancel();
@@ -374,7 +388,10 @@ class _PostDetailPageState extends State<PostDetailPage>
   Widget build(BuildContext context) {
     final e = widget.entry;
     return AppBackground(
-      child: Scaffold(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -444,6 +461,90 @@ class _PostDetailPageState extends State<PostDetailPage>
       ),
       body: _detailBody(context, e),
     ),
+          if (_videoFullscreen &&
+              _player != null &&
+              _videoController != null &&
+              e.videos.isNotEmpty)
+            Positioned.fill(child: _fullscreenVideoLayer(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _fullscreenVideoLayer(BuildContext context) {
+    final e = widget.entry;
+    final v = e.videos[_currentEp.clamp(0, e.videos.length - 1)];
+    final controller = _videoController!;
+    final cover =
+        _videoCoverByPath[v.path] ?? TaskManager.instance.cachedVideoCover(v.path);
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleVideoControls,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([controller.id, controller.rect]),
+              builder: (context, _) {
+                final rect = controller.rect.value;
+                final ready = controller.id.value != null &&
+                    rect != null &&
+                    rect.width > 1 &&
+                    rect.height > 1;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    mkv.Video(
+                      controller: controller,
+                      controls: mkv.NoVideoControls,
+                      fit: BoxFit.contain,
+                      fill: Colors.black,
+                    ),
+                    if (!ready && cover != null)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Image.memory(
+                              cover,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12 + MediaQuery.paddingOf(context).bottom,
+            child: IgnorePointer(
+              ignoring: !_controlsVisible,
+              child: AnimatedOpacity(
+                opacity: _controlsVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: VideoSeekControls(
+                  player: _player!,
+                  foreground: Colors.white,
+                  darkGlass: true,
+                  isFullscreen: true,
+                  onFullscreen: _toggleFullscreen,
+                  onInteraction: () {
+                    if (!_controlsVisible) {
+                      setState(() => _controlsVisible = true);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -535,7 +636,7 @@ class _PostDetailPageState extends State<PostDetailPage>
           gaplessPlayback: true,
         );
     final Widget child;
-    if (active && controller != null) {
+    if (active && !_videoFullscreen && controller != null) {
       child = GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _toggleVideoControls,
@@ -559,6 +660,30 @@ class _PostDetailPageState extends State<PostDetailPage>
                   radius: 0,
                   borderWidth: 0,
                   child: const Center(child: GlassLoadingBox()),
+                ),
+              ),
+            if (_player != null)
+              Positioned(
+                left: 6,
+                right: 6,
+                bottom: 6,
+                child: IgnorePointer(
+                  ignoring: !_controlsVisible,
+                  child: AnimatedOpacity(
+                    opacity: _controlsVisible ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: VideoSeekControls(
+                      player: _player!,
+                      foreground: Colors.white,
+                      darkGlass: true,
+                      onFullscreen: _toggleFullscreen,
+                      onInteraction: () {
+                        if (!_controlsVisible) {
+                          setState(() => _controlsVisible = true);
+                        }
+                      },
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -793,21 +918,6 @@ class _PostDetailPageState extends State<PostDetailPage>
                     e.videos[_currentEp.clamp(0, e.videos.length - 1)].path &&
                 !_isAudioActive,
           ),
-          if (_player != null)
-            IgnorePointer(
-              ignoring: !_controlsVisible,
-              child: AnimatedOpacity(
-                opacity: _controlsVisible ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: VideoSeekControls(
-                    player: _player!,
-                    foreground: scheme.primary,
-                  ),
-                ),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: _episodeChips(context, e),
@@ -1106,7 +1216,11 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       PageController(initialPage: _count * 500 + widget.initial);
   bool _cleanMode = false;
 
-  void _toggleCleanMode() => setState(() => _cleanMode = !_cleanMode);
+  void _toggleCleanMode() {
+    final next = !_cleanMode;
+    setState(() => _cleanMode = next);
+    unawaited(setImmersiveSystemUi(next));
+  }
 
   void _switchTo(int i) {
     if (i < 0 || i >= _count || i == _index) return;
@@ -1191,6 +1305,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
 
   @override
   void dispose() {
+    if (_cleanMode) unawaited(setImmersiveSystemUi(false));
     _pageCtrl.dispose();
     _player?.dispose();
     super.dispose();
@@ -1288,20 +1403,14 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
         child: Stack(
         fit: StackFit.expand,
         children: [
-          // 背景固定在 PageView 下层，随当前页切换，与瀑布流保持一致
-          if (_cleanMode)
-            NoGlass.surface(
-              color: Colors.black,
-              radius: 0,
-              borderWidth: 0,
-              child: const SizedBox.expand(),
-            )
-          else
-            NoGlass.darkBackdrop(
-              image: widget.images[_index],
-              cacheWidth: 640,
-            ),
+          // 背景固定在 PageView 下层，随当前页切换，与瀑布流保持一致；
+          // 纯净模式传 null 显示纯黑，保持组件类型稳定避免重建 PageView
+          NoGlass.darkBackdrop(
+            image: _cleanMode ? null : widget.images[_index],
+            cacheWidth: 640,
+          ),
           PageView.builder(
+            key: const ValueKey('image_viewer_pager'),
             controller: _pageCtrl,
             itemCount: _count * 1000,
             onPageChanged: (i) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart'
@@ -14,6 +15,7 @@ import '../glass/video_controls.dart';
 import '../glass/glass_components.dart';
 import '../no_glass/no_glass_components.dart';
 import '../popups/toast.dart';
+import '../ui_utils.dart';
 
 class MediaFeedPage extends StatefulWidget {
   const MediaFeedPage(
@@ -38,9 +40,25 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   final Set<String> _descExpanded = {};
 
   bool _controlsVisible = true;
+  bool _videoFullscreen = false;
 
   void _toggleVideoControls() {
     setState(() => _controlsVisible = !_controlsVisible);
+  }
+
+  void _toggleFullscreen() {
+    if (_player == null ||
+        _controller == null ||
+        !_hasVideo(_activeEntry)) {
+      return;
+    }
+    final next = !_videoFullscreen;
+    setState(() {
+      _videoFullscreen = next;
+      _controlsVisible = true;
+    });
+    // 只铺满全屏并隐藏系统栏，不修改屏幕方向
+    unawaited(setImmersiveSystemUi(next));
   }
 
   final Map<String, double> _aspectByDir = {};
@@ -122,6 +140,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 
   @override
   void dispose() {
+    if (_videoFullscreen) unawaited(setImmersiveSystemUi(false));
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
     _controller?.rect.removeListener(_captureActiveVideoAspect);
@@ -379,6 +398,90 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               ),
             ),
           ),
+          if (_videoFullscreen &&
+              _hasVideo(_activeEntry) &&
+              _player != null &&
+              _controller != null)
+            Positioned.fill(child: _fullscreenVideoLayer(context)),
+        ],
+      ),
+      ),
+    );
+  }
+
+  Widget _fullscreenVideoLayer(BuildContext context) {
+    final e = _activeEntry;
+    final controller = _controller!;
+    final poster = e.cover;
+    return BackdropGroup(
+      child: ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleVideoControls,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([controller.id, controller.rect]),
+              builder: (context, _) {
+                final rect = controller.rect.value;
+                final ready = controller.id.value != null &&
+                    rect != null &&
+                    rect.width > 1 &&
+                    rect.height > 1;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    mkv.Video(
+                      controller: controller,
+                      controls: mkv.NoVideoControls,
+                      fit: BoxFit.contain,
+                      fill: Colors.black,
+                    ),
+                    if (!ready && poster != null)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Image.file(
+                              poster,
+                              fit: BoxFit.contain,
+                              cacheWidth: 1600,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, __, ___) => _blackFill(),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12 + MediaQuery.paddingOf(context).bottom,
+            child: IgnorePointer(
+              ignoring: !_controlsVisible,
+              child: AnimatedOpacity(
+                opacity: _controlsVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: VideoSeekControls(
+                  player: _player!,
+                  foreground: Colors.white,
+                  darkGlass: true,
+                  isFullscreen: true,
+                  onFullscreen: _toggleFullscreen,
+                  onInteraction: () {
+                    if (!_controlsVisible) {
+                      setState(() => _controlsVisible = true);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       ),
@@ -399,24 +502,6 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           bottom: 0,
           child: NoGlass.bottomScrim(height: 220),
         ),
-        if (_hasVideo(e) && active && _player != null)
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 72 + MediaQuery.paddingOf(context).bottom,
-            child: IgnorePointer(
-              ignoring: !_controlsVisible,
-              child: AnimatedOpacity(
-                opacity: _controlsVisible ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: VideoSeekControls(
-                  player: _player!,
-                  foreground: Colors.white,
-                  darkGlass: true,
-                ),
-              ),
-            ),
-          ),
         Positioned(
           left: 16,
           right: 16,
@@ -591,7 +676,10 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       }
       final lockedAspect = aspect;
       Widget media;
-      if (!active || _player == null || _controller == null) {
+      if (!active ||
+          _videoFullscreen ||
+          _player == null ||
+          _controller == null) {
         media = Stack(
           fit: StackFit.expand,
           children: [
@@ -645,6 +733,30 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                                   errorBuilder: (_, __, ___) => _blackFill(),
                                 )
                               : _blackFill(),
+                        ),
+                      if (_player != null)
+                        Positioned(
+                          left: 6,
+                          right: 6,
+                          bottom: 6,
+                          child: IgnorePointer(
+                            ignoring: !_controlsVisible,
+                            child: AnimatedOpacity(
+                              opacity: _controlsVisible ? 1 : 0,
+                              duration: const Duration(milliseconds: 180),
+                              child: VideoSeekControls(
+                                player: _player!,
+                                foreground: Colors.white,
+                                darkGlass: true,
+                                onFullscreen: _toggleFullscreen,
+                                onInteraction: () {
+                                  if (!_controlsVisible) {
+                                    setState(() => _controlsVisible = true);
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
                         ),
                     ],
                   );

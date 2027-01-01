@@ -1,4 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// 全屏查看媒体时隐藏/恢复系统状态栏与导航栏（不改变屏幕方向）
+Future<void> setImmersiveSystemUi(bool immersive) async {
+  try {
+    if (immersive) {
+      await SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: const <SystemUiOverlay>[],
+      );
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  } catch (_) {}
+}
 
 class DockSpace extends InheritedWidget {
   const DockSpace({super.key, required this.bottom, required super.child});
