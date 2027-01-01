@@ -537,6 +537,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         for (final e in g.entries) e,
     ]..sort((a, b) => b.history.finishedAt.compareTo(a.history.finishedAt));
     if (entries.isEmpty) return;
+    prewarmMediaFeedEntries(entries, context);
     await Navigator.push(
       context,
       glassPageRoute<void>(
@@ -814,6 +815,19 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
 
   Future<void> _openEntry(MediaEntry e) async {
     _rememberWorksOffset();
+    // 进入详情页前预热图片网格缩略图，减少路由切换首帧解码卡顿
+    final cols = TaskManager.instance.settings.mediaImageColumns.clamp(2, 8);
+    final innerWidth = MediaQuery.sizeOf(context).width - 52;
+    final tileWidth = (innerWidth - 6 * (cols - 1)) / cols;
+    final cacheWidth =
+        (tileWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(64, 1024);
+    final cover = e.cover;
+    if (cover != null) {
+      precacheImage(ResizeImage(FileImage(cover), width: cacheWidth), context);
+    }
+    for (final f in e.images.take(6)) {
+      precacheImage(ResizeImage(FileImage(f), width: cacheWidth), context);
+    }
     await Navigator.push(
       context,
       glassPageRoute<void>(builder: (_) => PostDetailPage(entry: e)),

@@ -59,7 +59,7 @@ class _TaskListViewState extends State<TaskListView> {
   bool get _isActive => widget.active && currentDest.value == Dest.progress;
 
   void _onDestChanged() {
-    if (_isActive && mounted) setState(() {});
+    if (_isActive && mounted) _scheduleRefresh();
   }
 
   void _scheduleRefresh() {

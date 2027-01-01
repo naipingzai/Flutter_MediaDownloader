@@ -369,7 +369,7 @@ lib/ui/
 | `NoGlass.badge` / `NoGlass.countBadge` | 状态徽标与数量角标 |
 | `NoGlass.colorSwatch` | 背景色预设色块 |
 | `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明高亮点击区域 |
-| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体模糊暗化背景、全屏媒体底色 |
+| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体预渲染模糊暗化背景（低清图预生成高斯模糊并缓存，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
 | `NoGlass.circle` | 圆形非玻璃底色（如作者头像底） |
 
 使用规则：文字状态、数量角标、平台品牌色、背景色预设、图片/视频画面、封面与头像占位、媒体瓦片、可读性遮罩统一走 `NoGlass`；玻璃横幅 / 选中项 / 输入框统一走 `GlassSurface`。
@@ -496,7 +496,7 @@ lib/ui/
 
 | 区域 | 内容 |
 |---|---|
-| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（黑色底 + 当前图高斯模糊暗化；与前景 1600 宽图一起在 `_precacheAround` 预缓存，避免切页时背景晚显示） |
+| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（黑色底 + 预渲染低清模糊暗化图；与前景 1600 宽图、`MemoryImage` 解码结果一起在 `_precacheAround` / `prewarmMediaFeedEntries` 预热，避免切页时背景晚显示且无逐帧模糊开销） |
 | 前景媒体 | 不做边框和额外留白，直接铺满屏幕边缘：视频按比例 `BoxFit.contain` 最大化（竖屏铺满高度）；图片全屏横向 PageView；切换视频时先显示封面直到新视频打开完成，避免错位与闪烁 |
 | 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)` 统一进度条+按钮+全屏按钮（暂停居中、快退/快进两侧、全屏同一行最右），定位在视频区域下边缘（竖屏铺满高度时自动避让底部信息玻璃条），`AnimatedOpacity` 180ms + `IgnorePointer`；全屏为同页面全屏覆盖层，不修改屏幕方向、铺满全屏并隐藏系统栏，系统返回键退出全屏返回当前页 |
 | 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；左侧头像 32（黑色 0.25 底，点击跳转作者）；中间作者名 13 w600 + 描述 12（可展开 2 行/20 行）；右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)` |

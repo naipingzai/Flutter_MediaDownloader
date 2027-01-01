@@ -17,6 +17,35 @@ import '../no_glass/no_glass_components.dart';
 import '../popups/toast.dart';
 import '../ui_utils.dart';
 
+/// 进入瀑布流前预热首批动态的前景图与模糊背景，降低首帧与切页卡顿
+void prewarmMediaFeedEntries(
+  List<MediaEntry> entries,
+  BuildContext context, {
+  int count = 2,
+}) {
+  for (final e in entries.take(count)) {
+    final cover = e.cover;
+    if (cover != null) {
+      precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
+      unawaited(NoGlass.preCacheDarkBackdrop(cover, cacheWidth: 640)
+          .then((b) {
+        if (b != null && context.mounted) {
+          precacheImage(MemoryImage(b), context);
+        }
+      }));
+    }
+    for (final f in e.images.take(4)) {
+      precacheImage(ResizeImage(FileImage(f), width: 1600), context);
+      precacheImage(ResizeImage(FileImage(f), width: 640), context);
+      unawaited(NoGlass.preCacheDarkBackdrop(f, cacheWidth: 640).then((b) {
+        if (b != null && context.mounted) {
+          precacheImage(MemoryImage(b), context);
+        }
+      }));
+    }
+  }
+}
+
 class MediaFeedPage extends StatefulWidget {
   const MediaFeedPage(
       {super.key,
@@ -264,11 +293,21 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       }
       if (bg != null) {
         precacheImage(ResizeImage(FileImage(bg), width: 640), context);
+        unawaited(NoGlass.preCacheDarkBackdrop(bg, cacheWidth: 640).then((b) {
+          if (b != null && mounted) {
+            precacheImage(MemoryImage(b), context);
+          }
+        }));
       }
       final cover = e.cover;
       if (cover != null) {
         precacheImage(ResizeImage(FileImage(cover), width: 640), context);
         precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
+        unawaited(NoGlass.preCacheDarkBackdrop(cover, cacheWidth: 640).then((b) {
+          if (b != null && mounted) {
+            precacheImage(MemoryImage(b), context);
+          }
+        }));
       }
       for (final f in e.images.take(6)) {
         precacheImage(

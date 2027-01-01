@@ -40,6 +40,7 @@ class _MainPageState extends State<MainPage> {
   int _lastGlassEffect = 20;
   final Map<Dest, Widget> _pageCache = {};
   String? _pagePlatform;
+  int _prerenderGen = 0;
 
   static const _dockHeight = kGlassDockHeight;
   static const _dockBottom = 12.0;
@@ -71,6 +72,32 @@ class _MainPageState extends State<MainPage> {
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
     mediaJumpRequest.addListener(_onMediaJump);
+    _schedulePrerender();
+  }
+
+  /// 首帧后按帧空闲依次预渲染其余主页上下文，切页时直接切换已构建页面
+  void _schedulePrerender() {
+    final gen = ++_prerenderGen;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prerenderNext(gen));
+  }
+
+  void _prerenderNext(int gen) {
+    if (!mounted || gen != _prerenderGen) return;
+    Dest? next;
+    for (final d in Dest.values) {
+      if (!_pageCache.containsKey(d)) {
+        next = d;
+        break;
+      }
+    }
+    if (next == null) return;
+    setState(() {
+      _pageCache[next!] = _buildPage(next);
+    });
+    Future<void>.delayed(const Duration(milliseconds: 40), () {
+      if (!mounted || gen != _prerenderGen) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _prerenderNext(gen));
+    });
   }
 
   void _onGlassEffectPreview() {
@@ -211,6 +238,7 @@ class _MainPageState extends State<MainPage> {
             setState(
                 () => _current = PlatformUI.all.firstWhere((x) => x.id == id));
             _pendingBadge.value = _pendingCount();
+            _schedulePrerender();
           },
           onOpenSettings: () => _go(Dest.settings),
         );

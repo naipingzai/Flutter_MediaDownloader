@@ -56,7 +56,7 @@ class _DownloadsViewState extends State<DownloadsView> {
 
   void _onDestChanged() {
     if (!_isActive || !mounted) return;
-    setState(() {});
+    _onChanges(null);
   }
 
   void _onChanges(void _) {

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -237,31 +239,188 @@ class NoGlass {
   }
 
   static Widget darkBackdrop({File? image, int cacheWidth = 640}) {
+    return _DarkBackdrop(image: image, cacheWidth: cacheWidth);
+  }
+
+  /// 预渲染暗化模糊背景（切页/进入全屏前预热，避免当帧现算）
+  static Future<Uint8List?> preCacheDarkBackdrop(
+    File? image, {
+    int cacheWidth = 640,
+  }) {
+    if (image == null) return Future.value(null);
+    return _DarkBackdropCache.preload(image, cacheWidth);
+  }
+}
+
+/// 预渲染并缓存模糊暗化背景：一次性生成低清模糊图，后续帧直接绘制，
+/// 避免 ImageFiltered 全屏高斯模糊在滑动/切页时每帧重算导致卡顿。
+class _DarkBackdropCache {
+  _DarkBackdropCache._();
+
+  static const int _maxEntries = 16;
+  static final Map<String, Uint8List> _cache = {};
+  static final List<String> _order = [];
+  static final Map<String, Future<Uint8List?>> _pending = {};
+
+  static String keyOf(File file, int cacheWidth) =>
+      '${file.path}|$cacheWidth';
+
+  static Uint8List? get(File file, int cacheWidth) =>
+      _cache[keyOf(file, cacheWidth)];
+
+  static Future<Uint8List?> preload(File file, int cacheWidth) {
+    final key = keyOf(file, cacheWidth);
+    final hit = _cache[key];
+    if (hit != null) return Future.value(hit);
+    final pending = _pending[key];
+    if (pending != null) return pending;
+    final fut = _generate(file, cacheWidth).whenComplete(() {
+      _pending.remove(key);
+    });
+    _pending[key] = fut;
+    return fut;
+  }
+
+  static Future<Uint8List?> _generate(File file, int cacheWidth) async {
+    final key = keyOf(file, cacheWidth);
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    try {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return null;
+      final targetWidth = cacheWidth < 128 ? cacheWidth : 128;
+      final codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: targetWidth < 32 ? 32 : targetWidth,
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      final src = frame.image;
+      final w = src.width;
+      final h = src.height;
+      if (w <= 0 || h <= 0) {
+        src.dispose();
+        return null;
+      }
+      final recorder = ui.PictureRecorder();
+      final bounds = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+      final canvas = Canvas(recorder, bounds);
+      canvas.drawRect(bounds, Paint()..color = Colors.black);
+      final srcRect = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+      // 稍微放大绘制以隐藏高斯模糊的边缘透明衰减
+      final dstRect = Rect.fromLTWH(
+        -w * 0.08,
+        -h * 0.08,
+        w * 1.16,
+        h * 1.16,
+      );
+      canvas.drawImageRect(
+        src,
+        srcRect,
+        dstRect,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..imageFilter =
+              ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4, tileMode: TileMode.clamp),
+      );
+      final picture = recorder.endRecording();
+      final output = await picture.toImage(w, h);
+      picture.dispose();
+      src.dispose();
+      final data = await output.toByteData(format: ui.ImageByteFormat.png);
+      output.dispose();
+      final result = data?.buffer.asUint8List();
+      if (result != null) {
+        _cache[key] = result;
+        _order.add(key);
+        while (_order.length > _maxEntries) {
+          final old = _order.removeAt(0);
+          _cache.remove(old);
+        }
+      }
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class _DarkBackdrop extends StatefulWidget {
+  const _DarkBackdrop({this.image, this.cacheWidth = 640});
+
+  final File? image;
+  final int cacheWidth;
+
+  @override
+  State<_DarkBackdrop> createState() => _DarkBackdropState();
+}
+
+class _DarkBackdropState extends State<_DarkBackdrop> {
+  Uint8List? _bytes;
+  String? _key;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DarkBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.image?.path != widget.image?.path ||
+        oldWidget.cacheWidth != widget.cacheWidth) {
+      _sync();
+    }
+  }
+
+  void _sync() {
+    final img = widget.image;
+    if (img == null) {
+      _key = null;
+      _bytes = null;
+      return;
+    }
+    final key = _DarkBackdropCache.keyOf(img, widget.cacheWidth);
+    if (key == _key) return;
+    _key = key;
+    final hit = _DarkBackdropCache.get(img, widget.cacheWidth);
+    if (hit != null) {
+      _bytes = hit;
+      return;
+    }
+    _bytes = null;
+    unawaited(_DarkBackdropCache.preload(img, widget.cacheWidth).then((data) {
+      if (!mounted || _key != key || data == null) return;
+      setState(() => _bytes = data);
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = widget.image;
     return Stack(
       fit: StackFit.expand,
       children: [
-        surface(
+        NoGlass.surface(
           color: Colors.black,
           radius: 0,
           borderWidth: 0,
           child: const SizedBox.expand(),
         ),
-        if (image != null)
+        if (image != null && _bytes != null)
           Positioned.fill(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-              child: Image.file(
-                image,
-                fit: BoxFit.cover,
-                cacheWidth: cacheWidth,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+            child: Image.memory(
+              _bytes!,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
         if (image != null)
           Positioned.fill(
-            child: surface(
+            child: NoGlass.surface(
               color: Colors.black.withValues(alpha: .5),
               radius: 0,
               borderWidth: 0,

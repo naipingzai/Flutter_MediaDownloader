@@ -418,6 +418,7 @@ class _PostDetailPageState extends State<PostDetailPage>
                       await _player?.pause();
                       if (!mounted) return;
                       if (!context.mounted) return;
+                      prewarmMediaFeedEntries([widget.entry], context, count: 1);
                       Navigator.push(
                           context,
                           glassPageRoute<void>(
@@ -1184,6 +1185,21 @@ class _PostDetailPageState extends State<PostDetailPage>
     int initial,
     List<File?> videos,
   ) {
+    if (initial >= 0 && initial < images.length) {
+      // 跳转前预热当前图与相邻图的背景/前景缓存，减少进入全屏首帧卡顿
+      for (final j in {initial, initial - 1, initial + 1}) {
+        if (j < 0 || j >= images.length) continue;
+        unawaited(NoGlass.preCacheDarkBackdrop(images[j], cacheWidth: 640)
+            .then((b) {
+          if (b != null && context.mounted) {
+            precacheImage(MemoryImage(b), context);
+          }
+        }));
+        precacheImage(
+            ResizeImage(FileImage(images[j]), width: 1600), context);
+        precacheImage(ResizeImage(FileImage(images[j]), width: 640), context);
+      }
+    }
     Navigator.push(
       context,
       glassPageRoute<void>(
@@ -1260,10 +1276,16 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       ResizeImage(FileImage(file), width: width);
 
   void _precacheAround(int i) {
-    if (_count <= 1) return;
-    for (final j in [(i + 1) % _count, (i - 1 + _count) % _count]) {
-      if (j == i) continue;
+    if (_count == 0) return;
+    final indices = _count <= 1
+        ? {0}
+        : {i, (i + 1) % _count, (i - 1 + _count) % _count};
+    for (final j in indices) {
       final file = widget.images[j];
+      unawaited(NoGlass.preCacheDarkBackdrop(file, cacheWidth: 640).then((b) {
+        if (b != null && mounted) precacheImage(MemoryImage(b), context);
+      }));
+      if (j == i) continue;
       precacheImage(_imageProvider(file, 1600), context);
       precacheImage(_imageProvider(file, 640), context);
     }
