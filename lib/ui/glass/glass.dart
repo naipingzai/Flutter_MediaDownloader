@@ -1,4 +1,4 @@
-import 'dart:ui' as ui show ColorFilter, ImageFilter;
+import 'dart:ui' as ui show FragmentProgram, ImageFilter;
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
@@ -92,15 +92,45 @@ class GlassSpec {
           .withValues(alpha: borderAlpha * factor);
 }
 
-const List<double> _kPickColorMatrix = <double>[
-  0.921, 0.072, 0.007, 0, 0,
-  0.021, 0.972, 0.007, 0, 0,
-  0.021, 0.072, 0.907, 0, 0,
-  0, 0, 0, 1, 0,
-];
+/// 液态玻璃动态取色：使用 GPU fragment shader 对玻璃后方逐像素采样取色。
+/// 仅在 Impeller 渲染后端可用（ImageFilter.shader 要求）；不可用时回退为逐像素模糊。
+class GlassColorPickShader {
+  GlassColorPickShader._();
 
-final ui.ColorFilter _kPickColorFilter =
-    ui.ColorFilter.matrix(_kPickColorMatrix);
+  static ui.FragmentProgram? _program;
+  static bool _loadAttempted = false;
+
+  static bool get supported => ui.ImageFilter.isShaderFilterSupported;
+
+  static Future<void> ensureLoaded() async {
+    if (_loadAttempted) return;
+    _loadAttempted = true;
+    if (!supported) return;
+    try {
+      _program = await ui.FragmentProgram.fromAsset(
+        'shaders/glass_color_pick.frag',
+      );
+    } catch (_) {
+      _program = null;
+    }
+  }
+
+  /// [strength] = glassEffect / 100，[sigma] = 模糊 sigma（0 表示只逐像素取色）
+  static ui.ImageFilter? createFilter(double strength, double sigma) {
+    if (!supported) return null;
+    final program = _program;
+    if (program == null) return null;
+    try {
+      final shader = program.fragmentShader();
+      // u_size 由引擎自动填充；按名称设置避免依赖 uniform 声明顺序
+      shader.getUniformFloat('u_strength').set(strength.clamp(0.0, 1.0));
+      shader.getUniformFloat('u_sigma').set(sigma < 0 ? 0 : sigma);
+      return ui.ImageFilter.shader(shader);
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 class _GlassNest extends InheritedWidget {
   const _GlassNest({required this.blurring, required super.child});
@@ -160,20 +190,25 @@ class GlassSurface extends StatelessWidget {
     );
     if (pick) {
       // 嵌套在已启用模糊/取色的玻璃内时不再叠加滤镜：直接透出父玻璃已处理过的
-      // 背景，避免二次取色滤镜把颜色算错（原实现会在嵌套框上重复取色）
+      // 背景，避免二次取色把颜色算错
       if (!ancestorBlurs) {
-        final filter = canBlur
-            ? ui.ImageFilter.compose(
-                outer: _kPickColorFilter,
-                inner: ui.ImageFilter.blur(
-                  sigmaX: spec.blurSigma,
-                  sigmaY: spec.blurSigma,
-                ),
-              )
-            : _kPickColorFilter;
-        // 取色滤镜与普通模糊滤镜不同，不能与 BackdropGroup 内的普通玻璃共用
-        // 同一个 backdrop key（否则引擎只做一次过滤会把颜色算错），保持独立模糊
-        body = BackdropFilter(filter: filter, child: body);
+        final sigma = canBlur ? spec.blurSigma : 0.0;
+        final pickFilter =
+            GlassColorPickShader.createFilter(spec.opacity, sigma);
+        // 逐像素取色走 fragment shader；不支持 shader filter 的旧后端回退为
+        // 逐像素模糊透出后方内容（不做固定矩阵调色）
+        final filter = pickFilter ??
+            (canBlur
+                ? ui.ImageFilter.blur(
+                    sigmaX: spec.blurSigma,
+                    sigmaY: spec.blurSigma,
+                  )
+                : null);
+        if (filter != null) {
+          // 取色滤镜与普通模糊滤镜不同，不能与 BackdropGroup 内的普通玻璃共用
+          // 同一个 backdrop key（否则引擎只做一次过滤会把颜色算错），保持独立模糊
+          body = BackdropFilter(filter: filter, child: body);
+        }
       }
     } else if (canBlur) {
       body = BackdropFilter.grouped(

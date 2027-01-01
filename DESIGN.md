@@ -157,7 +157,7 @@ UI 层（`lib/ui/`）的结构与机制；数据来源与业务规则见相关�
 | 背景明暗 | 有背景图时按 64px 缩略图平均亮度判定，无图时按背景色预设亮度判定（阈值 0.45） |
 | `AppTheme.build(dark:)` | 浅色主题 / 深色主题切换：surface、卡片、文字、描边、错误色随背景明暗切换，不跟随系统深色 |
 | `NoGlass.darkBackdrop` | 全屏媒体背景（黑色底 + 当前媒体图的高斯模糊暗化），用于瀑布流与图片查看器 |
-| 玻璃取色 | `Settings.glassColorPick` 控制中性玻璃底色模式，默认黑白，开启后由 `BackdropFilter` 从后方内容取色 |
+| 玻璃取色 | `Settings.glassColorPick` 控制中性玻璃底色模式，默认黑白，开启后由 `shaders/glass_color_pick.frag` 片元着色器逐像素采样后方内容动态取色（`ImageFilter.shader`） |
 | 玻璃强度 | `Settings.glassEffect` 控制模糊/填充/描边综合强度（0~100，默认 20），设置页外观可实时调整 |
 
 ### 详情页区域系统
@@ -172,7 +172,7 @@ UI 层（`lib/ui/`）的结构与机制；数据来源与业务规则见相关�
 | 组件 | 用途 |
 |---|---|
 | CardBox | 统一玻璃卡片容器（panel 圆角 / 统一透明度 / 内边距） |
-| GlassSurface / GlassTap | 液态玻璃底层（`BackdropFilter.grouped` 模糊 + 纯色填充/取色 + 描边）与按压缩放回弹交互 |
+| GlassSurface / GlassTap | 液态玻璃底层（`BackdropFilter.grouped` 模糊 + 纯色填充/片元着色器逐像素取色 + 描边）与按压缩放回弹交互 |
 | CompactIconButton | 液态玻璃圆形图标按钮（默认 36×36 点击区，默认灰，禁用淡灰） |
 | GlassButton / GlassChip | 液态玻璃按钮与胶囊标签（图标 + 文字 / 选中态） |
 | GlassToolbar / GlassBackButton | 顶部操作区统一玻璃工具栏（右侧操作区 / 左侧单按钮返回，同高同圆角） |

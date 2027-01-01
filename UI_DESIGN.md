@@ -55,7 +55,7 @@ lib/ui/
 | 原则 | 规则 |
 |---|---|
 | 中性玻璃 | 玻璃层只使用中性 `BackdropFilter.grouped` 模糊 + 低透明度填充 + 1px 描边，不使用渐变或顶部高光；滚动列表内包一层 `BackdropGroup` 让多个玻璃共享同一次背景模糊 |
-| 中性底色模式 | 由设置页「外观 → 玻璃取色」控制，默认关闭；关闭时按背景明暗使用白/黑 tint，开启时从玻璃后方内容取色 |
+| 中性底色模式 | 由设置页「外观 → 玻璃取色」控制，默认关闭；关闭时按背景明暗使用白/黑 tint，开启时通过 GPU 片元着色器对玻璃后方逐像素采样动态取色 |
 | 彩色强调 | 仅来自下方内容或主色/危险色（按钮 tint、文字、选中态）；显式 `tintColor` 在两种模式下保持不变 |
 | 玻璃强度可调 | 设置页「外观 → 液态玻璃强度」控制 `Settings.glassEffect`（0~100，默认 20，等价原固定透明度 80）；`op = glassEffect / 100`，模糊 sigma、填充与描边按同一系数缩放，所有玻璃组件共用 |
 | 无外阴影 | 透明玻璃外层不允许 `BoxShadow`；仅底部 dock 选中指示框允许外阴影 |
@@ -87,7 +87,7 @@ lib/ui/
 - 正常玻璃组件（按钮 / 图标 / 工具栏 / 标题 / 卡片 / 弹层 / 弹窗 / Toast / 底部 dock / 预览条 / 控制条）使用相同 `fillAlpha`、`blurSigma`、`borderAlpha`。
 - 禁用态 `GlassSurface(enabled: false)` 按 `kGlassDisabledStrength = 0.45` 同比降低填充与描边，图标 38% alpha。
 - 取色模式关闭时：浅色背景用白色 tint，深色背景用黑色 tint。
-- 取色模式开启时：中性玻璃去掉黑/白纯色填充，由 `BackdropFilter` 对玻璃正后方的真实像素做模糊与轻度去饱和，颜色跟随该位置内容变化。
+- 取色模式开启时：中性玻璃去掉黑/白纯色填充，使用 `shaders/glass_color_pick.frag` 经 `ImageFilter.shader` 对玻璃正后方逐像素采样（按强度做邻域模糊并提升每个像素的彩度），保留局部真实颜色变化；不使用固定颜色矩阵。Impeller 不可用时回退为逐像素模糊透出后方内容。
 
 ## 3. 令牌（lib/ui/glass/glass.dart）
 
@@ -161,7 +161,7 @@ lib/ui/
 | 结构 | `ClipRRect(borderRadius)` → `BackdropFilter.grouped` → `Container`（纯色半透明填充 + 1px `GlassSpec.borderColor` 描边） |
 | 禁止 | 不使用 `LinearGradient` 填充或高光线；外层禁止 `BoxShadow`；禁止手写玻璃 alpha / 模糊值 |
 | 紧约束 | 如 `Expanded` 槽位，玻璃底铺满整个可用区域，缩放动画以玻璃区域中心为原点 |
-| 取色开启 | `tintColor == null` 时去掉纯色填充，`BackdropFilter` 对后方像素做模糊 + 轻度去饱和；显式 `tintColor` 与 `blur: false` 时跳过模糊，仅应用取色滤镜；嵌套在已启用模糊/取色的玻璃内时跳过滤镜，直接透出父玻璃背景 |
+| 取色开启 | `tintColor == null` 时去掉纯色填充，由 `glass_color_pick.frag` 片元着色器逐像素采样后方像素并动态取色（`ImageFilter.shader` + `BackdropFilter`）；`blur: false` 时 sigma 传 0 仅取色；显式 `tintColor` 保持指定颜色；嵌套在已启用模糊/取色的玻璃内时跳过滤镜，直接透出父玻璃背景 |
 
 参数：
 
@@ -538,8 +538,8 @@ lib/ui/
 2. **TextField 清空按钮**：`InputDecoration.suffixIcon` 直接放固定尺寸 `CompactIconButton`，不要再包 `Center`。
 3. **弹窗**：统一走 `showGlassDialog`（`showConfirmDialog` / `showInfoDialog`）；必须保持 `barrierColor: Colors.transparent`，不使用整页变暗遮罩，禁止全屏 `BackdropFilter` 普通模糊；面板使用 `GlassSurface(shape: panel)` 并由外层 `HitTestBehavior.opaque` 吸收点击。
 4. **透明度**：统一使用 `GlassSpec` 固定值，不新增透明度设置项，不在页面手写 alpha。
-5. **取色模式**：只有设置开启且 `GlassSurface.tintColor == null` 时生效；显式 tint（主色 / 危险色 / 深色媒体）保持不变。
-6. **嵌套玻璃**：卡片内可嵌套玻璃按钮/图标；`GlassSurface` 检测到嵌套时自动跳过内层模糊与取色滤镜（保留填充与描边），避免重复叠加滤镜导致颜色错误，同时减少 GPU 开销。
+5. **取色模式**：只有设置开启且 `GlassSurface.tintColor == null` 时生效；通过片元着色器逐像素采样后方内容动态取色；显式 tint（主色 / 危险色 / 深色媒体）保持不变。
+6. **嵌套玻璃**：卡片内可嵌套玻璃按钮/图标；`GlassSurface` 检测到嵌套时自动跳过内层模糊与取色着色器（保留填充与描边），避免重复叠加导致颜色错误，同时减少 GPU 开销。
 7. **无外阴影**：除 dock 选中指示框外，玻璃组件不得叠加 `BoxShadow`。
 8. **图片 / 视频**：媒体内容保持不透明或纯黑底，不套玻璃模糊；玻璃只包裹控件与信息卡片。
 
@@ -558,7 +558,7 @@ lib/ui/
   - 设置页分组顺序为：外观 → 媒体库 → 通用 → 保活 → 存储 → 关于。
   - 设置页「保活」显示前台保活与后台保活的状态信息；前台保活支持 Android / iOS / Windows / Linux，后台保活仅 Android（iOS 无后台保活机制，不添加实现）。
   - 设置页「存储」只显示输出目录路径，无多余描述文字。
-  - 玻璃取色关闭时按背景明暗显示白/黑玻璃底；开启时玻璃跟随后方内容取色且不过度鲜艳。
+  - 玻璃取色关闭时按背景明暗显示白/黑玻璃底；开启时玻璃逐像素跟随玻璃后方内容动态取色，颜色过渡自然且不过度鲜艳。
   - 媒体库作者页/作品页切换为横向同步滑动且无重叠。
   - 详情页视频自动显示首帧、底部控制条完整可用、全屏图片无框占满显示；全屏查看单击切换纯净显示（隐藏背景与控制层），再次单击恢复。
   - 首页右上角前台保活按钮可进入纯黑息屏状态，点击屏幕恢复；设置页「保活」分组正确显示前台/后台保活状态。
