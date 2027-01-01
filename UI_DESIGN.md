@@ -57,7 +57,7 @@ lib/ui/
 | 中性玻璃 | 玻璃层只使用中性 `BackdropFilter.grouped` 模糊 + 低透明度填充 + 1px 描边，不使用渐变或顶部高光；滚动列表内包一层 `BackdropGroup` 让多个玻璃共享同一次背景模糊 |
 | 中性底色模式 | 由设置页「外观 → 玻璃取色」控制，默认关闭；关闭时按背景明暗使用白/黑 tint，开启时通过 GPU 片元着色器对玻璃后方逐像素采样动态取色 |
 | 彩色强调 | 仅来自下方内容或主色/危险色（按钮 tint、文字、选中态）；显式 `tintColor` 在两种模式下保持不变 |
-| 玻璃强度可调 | 设置页「外观 → 液态玻璃强度」控制 `Settings.glassEffect`（0~100，默认 20，等价原固定透明度 80）；`op = glassEffect / 100`，模糊 sigma、填充与描边按同一系数缩放，所有玻璃组件共用 |
+| 玻璃强度可调 | 透明度保持固定 `kGlassTransparency = 80`（`op = 0.2`，`fillAlpha = 0.16`，`borderAlpha = 0.13`）；设置页「外观 → 液态玻璃强度」控制 `Settings.glassEffect`（0~100，默认 20），仅缩放磨砂模糊 `blurSigma = glassEffect / 100 * 12`（默认 2.4，最高 12）。强度越高磨砂越强，但玻璃始终通透，不会变白或不透明 |
 | 无外阴影 | 透明玻璃外层不允许 `BoxShadow`；仅底部 dock 选中指示框允许外阴影 |
 | 参数统一 | 所有正常玻璃表面共用同一组填充 alpha、模糊 sigma 与描边 alpha；仅禁用态按 `kGlassDisabledStrength` 降低 |
 | 形态统一 | `GlassSurface` 只通过 `GlassShape` 配置形状：`panel` / `pill` / `thumb` / `inner`，页面不得直接传圆角或透明度 |
@@ -69,14 +69,14 @@ lib/ui/
 
 实现：`lib/ui/glass/glass.dart`。所有组件通过 `GlassSpec.of(context)` 获取以下字段。
 
-固定输入：`Settings.glassEffect`（默认 20，范围 0~100）→ `opacity = glassEffect / 100 = 0.2`。
+固定输入：`kGlassTransparency = 80` → `opacity = 1 - 80 / 100 = 0.2`；`Settings.glassEffect`（默认 20，范围 0~100）→ `effect = 0.2`。
 
-| 字段 | 公式 / 来源（`op = 0.2`） | 值 | 说明 |
+| 字段 | 公式 / 来源（`op = 0.2`，`effect = 0.2`） | 值 | 说明 |
 |---|---|---|---|
-| `opacity` | `Settings.glassEffect / 100` | `0.2` | 不透明度系数（默认值等价原固定值） |
-| `blurSigma` | `op * 12` | `2.4` | `BackdropFilter` 高斯模糊 sigma |
-| `fillAlpha` | `clamp(op * 0.80, 0, 1)` | `0.16` | 玻璃纯色填充 alpha |
-| `borderAlpha` | `clamp(op * 0.65, 0, 1)` | `0.13` | 1px 描边 alpha |
+| `opacity` | `1 - kGlassTransparency / 100` | `0.2` | 固定的不透明度系数（不随强度变化） |
+| `blurSigma` | `Settings.glassEffect / 100 * 12` | `2.4` | `BackdropFilter` 高斯模糊 sigma；强度越高磨砂越强（最高 12），不影响填充透明度 |
+| `fillAlpha` | `clamp(op * 0.80, 0, 1)` | `0.16` | 玻璃纯色填充 alpha（固定，不随强度变白） |
+| `borderAlpha` | `clamp(op * 0.65, 0, 1)` | `0.13` | 1px 描边 alpha（固定） |
 | `borderColor` | `Color.lerp(白, outlineVariant, 0.55) + borderAlpha` | — | 浅底/深底均可辨识的描边色 |
 | `darkBg` | `Theme.of(context).brightness == Brightness.dark` | — | 是否深色背景（背景图平均亮度或背景色预设亮度 < 0.45） |
 | `colorPick` | `TaskManager.instance.settings.glassColorPick` | `false` | 玻璃取色模式，默认关闭 |
@@ -459,7 +459,7 @@ lib/ui/
 
 | 顺序 | 分组 | 配置项 |
 |---|---|---|
-| 1 | 外观 | 背景（预设色块 + 选择/更换/清除图片合并为一个设置块：选择色块会清除图片，选择图片会覆盖底色并取消色块选中）、玻璃取色（`GlassSwitch`，关闭=黑白玻璃底，开启=跟随后方内容取色）、液态玻璃强度（`Slider` 0~100，默认 20，实时预览、松手保存） |
+| 1 | 外观 | 背景（预设色块 + 选择/更换/清除图片合并为一个设置块：选择色块会清除图片，选择图片会覆盖底色并取消色块选中）、玻璃取色（`GlassSwitch`，关闭=黑白玻璃底，开启=跟随后方内容取色）、液态玻璃强度（`Slider` 0~100，默认 20，仅控制磨砂模糊强弱、不改变透明度和填充白度，实时预览、松手保存） |
 | 2 | 媒体库 | 多列显示列数（2~5）、网格列数（2~8）、网格图片完整显示、全屏图片预览条 |
 | 3 | 通用 | 默认打开平台（弹层选择）、下载进度按钮显示待下载数量 |
 | 4 | 保活 | 前台保活（全平台，`GlassSwitch` + 状态信息）、后台保活（仅 Android `GlassSwitch` + 状态信息；不支持平台显示不支持原因） |

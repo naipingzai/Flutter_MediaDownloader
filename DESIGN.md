@@ -158,7 +158,7 @@ UI 层（`lib/ui/`）的结构与机制；数据来源与业务规则见相关�
 | `AppTheme.build(dark:)` | 浅色主题 / 深色主题切换：surface、卡片、文字、描边、错误色随背景明暗切换，不跟随系统深色 |
 | `NoGlass.darkBackdrop` | 全屏媒体背景（黑色底 + 当前媒体图的高斯模糊暗化），用于瀑布流与图片查看器 |
 | 玻璃取色 | `Settings.glassColorPick` 控制中性玻璃底色模式，默认黑白，开启后由 `shaders/glass_color_pick.frag` 片元着色器逐像素采样后方内容动态取色（`ImageFilter.shader`） |
-| 玻璃强度 | `Settings.glassEffect` 控制模糊/填充/描边综合强度（0~100，默认 20），设置页外观可实时调整 |
+| 玻璃强度 | `Settings.glassEffect` 控制磨砂模糊强度（0~100，默认 20，`blurSigma = glassEffect/100*12`）；透明度与填充保持固定（`kGlassTransparency = 80`），强度越高不会变白或不透明，设置页外观可实时调整 |
 
 ### 详情页区域系统
 

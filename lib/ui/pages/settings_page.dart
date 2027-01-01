@@ -325,7 +325,7 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text('控制模糊、填充与描边强度（0~100，默认 20）',
+                Text('控制磨砂模糊强度（0~100，默认 20），不改变玻璃透明度',
                     style: Theme.of(context).textTheme.bodySmall),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(

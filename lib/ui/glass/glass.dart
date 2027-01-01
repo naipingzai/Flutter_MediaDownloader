@@ -73,10 +73,13 @@ class GlassSpec {
 
   factory GlassSpec.of(BuildContext context) {
     final s = TaskManager.instance.settings;
-    final op = (s.glassEffect.clamp(0, 100)) / 100.0;
+    // 透明度固定为 kGlassTransparency=80（opacity=0.2），保证玻璃始终通透；
+    // 液态玻璃强度只控制磨砂模糊深浅，不改变填充/描边透明度，避免强度高时发白不透明
+    final op = (1 - kGlassTransparency / 100.0).clamp(0.0, 1.0);
+    final effect = (s.glassEffect.clamp(0, 100)) / 100.0;
     return GlassSpec(
       opacity: op,
-      blurSigma: op * 12.0,
+      blurSigma: effect * 12.0,
       fillAlpha: (op * 0.80).clamp(0.0, 1.0),
       borderAlpha: (op * 0.65).clamp(0.0, 1.0),
       darkBg: Theme.of(context).brightness == Brightness.dark,
