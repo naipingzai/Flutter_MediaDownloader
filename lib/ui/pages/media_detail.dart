@@ -34,8 +34,6 @@ class _PostDetailPageState extends State<PostDetailPage>
   mk.Player? _player;
   mkv.VideoController? _videoController;
   bool _playerInitStarted = false;
-  ModalRoute<dynamic>? _route;
-  Animation<double>? _routeAnim;
   File? _activeMedia;
   bool _isAudioActive = false;
   final Map<String, double> _videoAspectByPath = {};
@@ -99,28 +97,24 @@ class _PostDetailPageState extends State<PostDetailPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 尽早开始解析视频宽高并准备播放器，不等路由动画结束
+    _bootstrapVideo();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route == null || identical(route, _route)) return;
-    _routeAnim?.removeListener(_onRouteAnimation);
-    _route = route;
-    _routeAnim = route.animation;
-    _routeAnim?.addListener(_onRouteAnimation);
-    _onRouteAnimation();
-  }
-
-  void _onRouteAnimation() {
-    final anim = _routeAnim;
-    if (anim == null || anim.isCompleted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _initPlayer();
-      });
-    }
+  void _bootstrapVideo() {
+    if (widget.entry.isImagePost) return;
+    final videos = widget.entry.videos;
+    if (videos.isEmpty) return;
+    final v = videos[_currentEp.clamp(0, videos.length - 1)];
+    _coverToken++;
+    _activeMedia = v;
+    _isAudioActive = false;
+    _controlsVisible = true;
+    _resolveAspectFromFile(v);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _initPlayer();
+    });
   }
 
   Future<void> _initPlayer() async {
@@ -131,7 +125,8 @@ class _PostDetailPageState extends State<PostDetailPage>
     final v = videos.isEmpty
         ? null
         : videos[_currentEp.clamp(0, videos.length - 1)];
-    if (v != null) {
+    if (v == null) return;
+    if (_activeMedia?.path != v.path) {
       _coverToken++;
       setState(() {
         _activeMedia = v;
@@ -140,11 +135,8 @@ class _PostDetailPageState extends State<PostDetailPage>
       });
       _resolveAspectFromFile(v);
     }
-    // 等待首帧布局完成后再创建播放器，避免与路由进场动画争抢 UI 线程
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
     final player = _ensurePlayer();
-    if (player == null || v == null) return;
+    if (player == null) return;
     await player.open(mk.Media(v.path), play: false);
     if (!mounted || _activeMedia?.path != v.path) return;
     _openedMediaPath = v.path;
@@ -185,41 +177,32 @@ class _PostDetailPageState extends State<PostDetailPage>
   }
 
   Future<bool> _waitVideoFrameReady(String path, int token) async {
-    final deadline = DateTime.now().add(const Duration(milliseconds: 1600));
+    final deadline = DateTime.now().add(const Duration(milliseconds: 900));
     while (DateTime.now().isBefore(deadline)) {
       if (!mounted || _activeMedia?.path != path || token != _coverToken) {
         return false;
       }
-      if (_videoAspectByPath.containsKey(path)) {
-        final c = _videoController;
-        if (c != null) {
-          final id = c.id.value;
-          final rect = c.rect.value;
-          if (id != null && rect != null && rect.width > 1 && rect.height > 1) {
-            return true;
-          }
+      final c = _videoController;
+      if (c != null) {
+        final id = c.id.value;
+        final rect = c.rect.value;
+        if (id != null && rect != null && rect.width > 1 && rect.height > 1) {
+          return true;
         }
       }
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     }
-    return _videoAspectByPath.containsKey(path);
-  }
-
-  Future<void> _seekAndWait(mk.Player player, Duration target) async {
-    await player.seek(target);
-    try {
-      await player.stream.position
-          .firstWhere((p) => (p - target).abs() <= const Duration(milliseconds: 400))
-          .timeout(const Duration(milliseconds: 700));
-    } catch (_) {}
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    return false;
   }
 
   Future<void> _extractVideoCover(File v, mk.Player player) async {
     final path = v.path;
     final cached = TaskManager.instance.cachedVideoCover(path);
     if (cached != null) {
-      _videoCoverByPath[path] = cached;
+      if (_videoCoverByPath[path] != cached) {
+        _videoCoverByPath[path] = cached;
+        if (mounted) setState(() {});
+      }
       return;
     }
     if (_videoCoverByPath.containsKey(path) ||
@@ -228,50 +211,44 @@ class _PostDetailPageState extends State<PostDetailPage>
     }
     _coverExtracting.add(path);
     final token = ++_coverToken;
-    if (mounted) setState(() {});
     try {
       if (!await _waitVideoFrameReady(path, token)) return;
-      var duration = player.state.duration;
-      if (duration <= Duration.zero) {
-        try {
-          duration = await player.stream.duration
-              .firstWhere((d) => d > Duration.zero)
-              .timeout(const Duration(milliseconds: 600));
-        } catch (_) {}
-      }
+      final duration = player.state.duration;
       final candidates = <Duration>[
         Duration.zero,
-        if (duration > const Duration(milliseconds: 600))
+        if (duration > const Duration(milliseconds: 800))
           const Duration(milliseconds: 600),
-        if (duration > const Duration(seconds: 1)) const Duration(seconds: 1),
         if (duration > const Duration(seconds: 2)) const Duration(seconds: 2),
-        if (duration > const Duration(seconds: 3)) const Duration(seconds: 3),
-        if (duration > const Duration(seconds: 5)) const Duration(seconds: 5),
-        if (duration > const Duration(seconds: 2)) duration * 0.2,
-        if (duration > const Duration(seconds: 3)) duration * 0.35,
-        if (duration > const Duration(seconds: 4)) duration * 0.5,
-        if (duration > const Duration(seconds: 6)) duration * 0.7,
       ];
       for (final t in candidates) {
         if (!mounted || _activeMedia?.path != path || token != _coverToken) {
           return;
         }
         if (t > Duration.zero) {
-          await _seekAndWait(player, t);
+          await player.seek(t);
+          await Future<void>.delayed(const Duration(milliseconds: 120));
           if (!mounted || _activeMedia?.path != path || token != _coverToken) {
             return;
           }
         }
-        final shot = await player.screenshot(format: 'image/jpeg');
-        if (shot == null || shot.isEmpty) continue;
-        final black = await TaskManager.instance.isAllBlackFrame(shot);
-        if (!black) {
-          TaskManager.instance.cacheVideoCover(path, shot);
-          _videoCoverByPath[path] = shot;
-          break;
+        Uint8List? shot;
+        try {
+          shot = await player
+              .screenshot(format: 'image/jpeg')
+              .timeout(const Duration(milliseconds: 800));
+        } catch (_) {
+          shot = null;
         }
+        if (shot == null || shot.isEmpty) continue;
+        if (await TaskManager.instance.isAllBlackFrame(shot)) continue;
+        TaskManager.instance.cacheVideoCover(path, shot);
+        _videoCoverByPath[path] = shot;
+        break;
       }
-      if (mounted && _activeMedia?.path == path && token == _coverToken) {
+      if (mounted &&
+          _activeMedia?.path == path &&
+          token == _coverToken &&
+          player.state.position > Duration.zero) {
         await player.seek(Duration.zero);
       }
     } catch (_) {
@@ -321,7 +298,6 @@ class _PostDetailPageState extends State<PostDetailPage>
       unawaited(setImmersiveSystemUi(false));
     }
     WidgetsBinding.instance.removeObserver(this);
-    _routeAnim?.removeListener(_onRouteAnimation);
     _playingSub?.cancel();
     _player?.dispose();
     super.dispose();
@@ -618,7 +594,6 @@ class _PostDetailPageState extends State<PostDetailPage>
         _videoCoverByPath[v.path] ?? TaskManager.instance.cachedVideoCover(v.path);
     final started = _videoStarted.contains(v.path);
     final showCover = cover != null && !started;
-    final waitingCover = _coverExtracting.contains(v.path) && !showCover;
     final cacheWidth =
         (areaWidth * MediaQuery.devicePixelRatioOf(context)).round();
     Widget coverImage() => Image.memory(
@@ -629,57 +604,67 @@ class _PostDetailPageState extends State<PostDetailPage>
         );
     final Widget child;
     if (active && !_videoFullscreen && controller != null) {
-      child = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _toggleVideoControls,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            mkv.Video(
-              controller: controller,
-              controls: mkv.NoVideoControls,
-              fit: BoxFit.cover,
-              fill: Colors.black,
-            ),
-            if (showCover)
-              Positioned.fill(
-                child: IgnorePointer(child: coverImage()),
-              ),
-            if (waitingCover)
-              Positioned.fill(
-                child: NoGlass.surface(
-                  color: Colors.black,
-                  radius: 0,
-                  borderWidth: 0,
-                  child: const Center(child: GlassLoadingBox()),
+      // 视频纹理一旦就绪立即显示画面，不再等待封面截帧完成
+      child = AnimatedBuilder(
+        animation: Listenable.merge([controller.id, controller.rect]),
+        builder: (context, _) {
+          final id = controller.id.value;
+          final rect = controller.rect.value;
+          final textureReady =
+              id != null && rect != null && rect.width > 1 && rect.height > 1;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleVideoControls,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                mkv.Video(
+                  controller: controller,
+                  controls: mkv.NoVideoControls,
+                  fit: BoxFit.cover,
+                  fill: Colors.black,
                 ),
-              ),
-            if (_player != null)
-              Positioned(
-                left: 6,
-                right: 6,
-                bottom: 6,
-                child: IgnorePointer(
-                  ignoring: !_controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: AppMotion.normal,
-                    child: VideoSeekControls(
-                      player: _player!,
-                      foreground: Colors.white,
-                      darkGlass: true,
-                      onFullscreen: _toggleFullscreen,
-                      onInteraction: () {
-                        if (!_controlsVisible) {
-                          setState(() => _controlsVisible = true);
-                        }
-                      },
+                if (showCover)
+                  Positioned.fill(
+                    child: IgnorePointer(child: coverImage()),
+                  ),
+                if (!showCover && !textureReady)
+                  Positioned.fill(
+                    child: NoGlass.surface(
+                      color: Colors.black,
+                      radius: 0,
+                      borderWidth: 0,
+                      child: const Center(child: GlassLoadingBox()),
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
+                if (_player != null)
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    child: IgnorePointer(
+                      ignoring: !_controlsVisible,
+                      child: AnimatedOpacity(
+                        opacity: _controlsVisible ? 1 : 0,
+                        duration: AppMotion.normal,
+                        child: VideoSeekControls(
+                          player: _player!,
+                          foreground: Colors.white,
+                          darkGlass: true,
+                          onFullscreen: _toggleFullscreen,
+                          onInteraction: () {
+                            if (!_controlsVisible) {
+                              setState(() => _controlsVisible = true);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       );
     } else {
       child = NoGlass.surface(
