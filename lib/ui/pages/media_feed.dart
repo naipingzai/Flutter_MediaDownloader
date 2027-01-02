@@ -107,6 +107,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   int _index = 0;
   int _playToken = 0;
   String? _openedVideoPath;
+  String? _videoFrameReadyPath;
 
   @override
   void initState() {
@@ -163,8 +164,11 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         enableHardwareAcceleration: true,
       ),
     );
-    player.stream.videoParams.listen((_) => _captureActiveVideoAspect());
-    _controller!.rect.addListener(_captureActiveVideoAspect);
+    player.stream.videoParams.listen((_) {
+      _captureActiveVideoAspect();
+      _markVideoFrameReady();
+    });
+    _controller!.rect.addListener(_onVideoRectChanged);
     _playCurrent();
     if (mounted) setState(() {});
   }
@@ -177,7 +181,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     }
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
-    _controller?.rect.removeListener(_captureActiveVideoAspect);
+    _controller?.rect.removeListener(_onVideoRectChanged);
     _player?.dispose();
     _pageCtrl.dispose();
     for (final c in _galleryCtrls.values) {
@@ -212,6 +216,18 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 
   bool _isFav(MediaEntry e) => _favs.contains(e.dir);
 
+  void _onVideoRectChanged() {
+    _captureActiveVideoAspect();
+    _markVideoFrameReady();
+  }
+
+  void _markVideoFrameReady() {
+    if (!mounted) return;
+    final path = _openedVideoPath;
+    if (path == null || _videoFrameReadyPath == path) return;
+    setState(() => _videoFrameReadyPath = path);
+  }
+
   Future<void> _playCurrent() async {
     final player = _player;
     if (player == null) return;
@@ -220,23 +236,31 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     if (_hasVideo(e)) {
       _ensureAspect(e);
       final path = e.videos.first.path;
-      if (_openedVideoPath != path) {
-        // 切换视频时先隐藏旧画面（显示封面），等新视频打开后再显示，
-        // 避免尺寸/内容错位和按钮区域闪烁
-        if (_openedVideoPath != null && mounted) {
-          setState(() => _openedVideoPath = null);
-        } else {
-          _openedVideoPath = null;
-        }
+      if (_openedVideoPath != path || _videoFrameReadyPath != path) {
+        // 切换视频时先隐藏旧画面（显示封面），等新视频首帧参数就绪后再显示，
+        // 避免旧帧/黑屏先出现再跳成新内容
+        _openedVideoPath = null;
+        _videoFrameReadyPath = null;
+        if (mounted) setState(() {});
+        final paramsFuture = player.stream.videoParams.first.timeout(
+              const Duration(milliseconds: 1800),
+              onTimeout: () => player.state.videoParams,
+            );
         await player.open(mk.Media(path));
         if (!mounted || token != _playToken || _current.dir != e.dir) return;
+        try {
+          await paramsFuture;
+        } catch (_) {}
+        if (!mounted || token != _playToken || _current.dir != e.dir) return;
         _openedVideoPath = path;
+        _videoFrameReadyPath = path;
         _captureActiveVideoAspect();
         if (mounted) setState(() {});
       }
       await player.play();
     } else {
       _openedVideoPath = null;
+      _videoFrameReadyPath = null;
       await player.pause();
     }
   }
@@ -468,6 +492,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
+                      heightFactor: 1,
                       child: _authorPill(context, _activeEntry),
                     ),
                   ),
@@ -638,50 +663,56 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         child: GlassSurface(
           shape: GlassShape.pill,
           tintColor: Colors.black,
-          padding: const EdgeInsets.only(left: 4, right: 12),
+          padding: const EdgeInsets.all(3),
           child: GlassTap(
             onTap: () => _jumpToAuthor(e),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                NoGlass.circle(
-                  size: 32,
-                  color: Colors.white.withValues(alpha: .12),
-                  child: e.authorAvatar.isNotEmpty
-                      ? ClipOval(
-                          child: Image.file(
-                            File(e.authorAvatar),
-                            width: 32,
-                            height: 32,
-                            fit: BoxFit.cover,
-                            cacheWidth: (96 * dpr).round(),
-                            errorBuilder: (_, __, ___) => const Icon(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: SizedBox(
+                height: 36,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    NoGlass.circle(
+                      size: 32,
+                      color: Colors.white.withValues(alpha: .12),
+                      child: e.authorAvatar.isNotEmpty
+                          ? ClipOval(
+                              child: Image.file(
+                                File(e.authorAvatar),
+                                width: 32,
+                                height: 32,
+                                fit: BoxFit.cover,
+                                cacheWidth: (96 * dpr).round(),
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.person,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            )
+                          : const Icon(
                               Icons.person,
                               size: 18,
                               color: Colors.white,
                             ),
-                          ),
-                        )
-                      : const Icon(
-                          Icons.person,
-                          size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -704,7 +735,6 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         ),
         if (_hasVideo(e) && active) _videoControlsOverlay(context, e),
         Positioned(
-          left: 12,
           right: 12,
           bottom: 14 + MediaQuery.paddingOf(context).bottom,
           child: Material(
@@ -715,9 +745,9 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               padding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Spacer(),
                   _barAction(
                     icon: _isFav(e) ? Icons.favorite : Icons.favorite_border,
                     tooltip: _isFav(e) ? '取消收藏' : '收藏',
@@ -849,7 +879,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       }
       final lockedAspect = aspect;
       final showingVideo =
-          _openedVideoPath == e.videos.first.path && !_videoFullscreen;
+          _videoFrameReadyPath == e.videos.first.path && !_videoFullscreen;
       Widget media;
       if (!active ||
           _videoFullscreen ||
