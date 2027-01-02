@@ -14,7 +14,6 @@ import '../media/media_models.dart';
 import '../motion.dart';
 import '../page_nav.dart';
 import '../glass/video_controls.dart';
-import 'media_feed.dart';
 import '../background.dart';
 import '../glass/glass_components.dart';
 import '../no_glass/no_glass_components.dart';
@@ -22,12 +21,9 @@ import '../popups/toast.dart';
 import '../ui_utils.dart';
 
 class PostDetailPage extends StatefulWidget {
-  const PostDetailPage({super.key, required this.entry, this.allowFeed = true});
+  const PostDetailPage({super.key, required this.entry});
 
   final MediaEntry entry;
-
-  /// 是否允许跳转瀑布流（从瀑布流进入的详情页 = false，防套娃）
-  final bool allowFeed;
 
   @override
   State<PostDetailPage> createState() => _PostDetailPageState();
@@ -414,23 +410,6 @@ class _PostDetailPageState extends State<PostDetailPage>
             padding: const EdgeInsets.only(right: 8),
             child: GlassToolbar(
               children: [
-                if (widget.allowFeed)
-                  CompactIconButton(
-                    icon: Icons.view_stream,
-                    tooltip: '瀑布流显示',
-                    glass: false,
-                    onPressed: () async {
-                      await _player?.pause();
-                      if (!mounted) return;
-                      if (!context.mounted) return;
-                      prewarmMediaFeedEntries([widget.entry], context, count: 1);
-                      Navigator.push(
-                          context,
-                          glassPageRoute<void>(
-                              builder: (_) => MediaFeedPage(
-                                  entries: [widget.entry], allowDetail: false)));
-                    },
-                  ),
                 CompactIconButton(
                   icon: Icons.delete_outline,
                   tooltip: '删除该动态',
@@ -1239,7 +1218,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   String? _openedVideoPath;
   int _syncToken = 0;
   late final int _count = widget.images.length;
-  // 与瀑布流图片区一致的无限循环 PageView 横滑方案
+  // 无限循环 PageView 横滑方案
   late final PageController _pageCtrl =
       PageController(initialPage: _count * 500 + widget.initial);
   bool _cleanMode = false;
@@ -1441,7 +1420,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
         child: Stack(
         fit: StackFit.expand,
         children: [
-          // 背景固定在 PageView 下层，随当前页切换，与瀑布流保持一致；
+          // 背景固定在 PageView 下层，随当前页切换；
           // 纯净模式传 null 显示纯黑，保持组件类型稳定避免重建 PageView
           NoGlass.darkBackdrop(
             image: _cleanMode ? null : widget.images[_index],

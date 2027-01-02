@@ -14,7 +14,6 @@ import 'func_page.dart';
 import 'history_page.dart';
 import 'media_page.dart';
 import '../media/media_models.dart';
-import 'media_feed.dart';
 import '../platforms.dart';
 import 'settings_page.dart';
 import '../popups/anchored_popup.dart';
@@ -93,17 +92,6 @@ class _MainPageState extends State<MainPage> {
     if (TaskManager.instance.blackoutActive) return;
     if (AnchoredPopup.closeAnyOpen()) return;
     if (_dest == Dest.media && mediaInAuthorView.value) {
-      if (FeedReturnSnapshot.pending) {
-        final entries = FeedReturnSnapshot.entries!;
-        final index = FeedReturnSnapshot.index;
-        FeedReturnSnapshot.clear();
-        Navigator.of(this.context, rootNavigator: true).push(
-          glassPageRoute<void>(
-              builder: (_) => MediaFeedPage(
-                  entries: entries, initialIndex: index)),
-        );
-        return;
-      }
       mediaExitAuthorRequest.value = true;
       return;
     }
@@ -150,7 +138,6 @@ class _MainPageState extends State<MainPage> {
     _sub?.cancel();
     _pendingBadge.dispose();
     mediaJumpRequest.removeListener(_onMediaJump);
-    mediaAuthorJumpRequest.removeListener(_onAuthorJump);
     super.dispose();
   }
 
@@ -200,12 +187,6 @@ class _MainPageState extends State<MainPage> {
 
   void _onMediaJump() {
     if (mediaJumpRequest.value != null && _dest != Dest.media) {
-      _go(Dest.media);
-    }
-  }
-
-  void _onAuthorJump() {
-    if (mediaAuthorJumpRequest.value != null && _dest != Dest.media) {
       _go(Dest.media);
     }
   }

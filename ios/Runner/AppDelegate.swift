@@ -1,4 +1,3 @@
-import AVFoundation
 import Flutter
 import UIKit
 
@@ -50,41 +49,6 @@ class AppFlutterViewController: FlutterViewController {
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MediaDownloaderVideoPoster") {
-      let posterChannel = FlutterMethodChannel(
-        name: "media_downloader/video_poster",
-        binaryMessenger: registrar.messenger()
-      )
-      posterChannel.setMethodCallHandler { call, result in
-        guard call.method == "firstFrame",
-          let args = call.arguments as? [String: Any],
-          let path = args["path"] as? String,
-          FileManager.default.fileExists(atPath: path)
-        else {
-          result(nil)
-          return
-        }
-        let timeMs = (args["timeMs"] as? NSNumber)?.doubleValue ?? 0
-        DispatchQueue.global(qos: .userInitiated).async {
-          let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-          let generator = AVAssetImageGenerator(asset: asset)
-          generator.appliesPreferredTrackTransform = true
-          generator.maximumSize = CGSize(width: 1280, height: 1280)
-          generator.requestedTimeToleranceBefore = .zero
-          generator.requestedTimeToleranceAfter = CMTime(seconds: 0.35, preferredTimescale: 600)
-          let time = CMTime(seconds: timeMs / 1000.0, preferredTimescale: 600)
-          var data: FlutterStandardTypedData?
-          if let cg = try? generator.copyCGImage(at: time, actualTime: nil),
-            let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.88)
-          {
-            data = FlutterStandardTypedData(bytes: jpeg)
-          }
-          DispatchQueue.main.async {
-            result(data)
-          }
-        }
-      }
-    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MediaDownloaderForeground") {
       let foregroundChannel = FlutterMethodChannel(
         name: "media_downloader/foreground_keep_alive",

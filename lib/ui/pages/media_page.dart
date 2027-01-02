@@ -8,7 +8,6 @@ import '../../core/media_library.dart';
 import '../../core/models.dart';
 import '../../core/task_manager.dart';
 import 'media_detail.dart' show PostDetailPage;
-import 'media_feed.dart';
 import '../media/media_models.dart';
 import '../media/media_sort.dart';
 import '../motion.dart';
@@ -88,7 +87,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     mediaJumpRequest.addListener(_handleJumpRequest);
     mediaExitAuthorRequest.addListener(_onExitAuthorRequest);
     mediaRescanRequest.addListener(_onRescanRequest);
-    mediaAuthorJumpRequest.addListener(_onAuthorJumpRequest);
     currentDest.addListener(_onDestChanged);
     _lastCompletedStamp = TaskManager.instance.completedStamp;
     _changesSub = TaskManager.instance.changes.listen((_) {
@@ -134,15 +132,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   void _invalidateCache() {
     _visibleCache = null;
     _sortedCache = {};
-  }
-
-  void _onAuthorJumpRequest() {
-    final key = mediaAuthorJumpRequest.value;
-    if (key == null || key.isEmpty) return;
-    mediaAuthorJumpRequest.value = null;
-    if (_groups.any((g) => g.key == key)) {
-      _openAuthor(key);
-    }
   }
 
   void _onExitAuthorRequest() {
@@ -320,7 +309,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     mediaJumpRequest.removeListener(_handleJumpRequest);
     mediaExitAuthorRequest.removeListener(_onExitAuthorRequest);
     mediaRescanRequest.removeListener(_onRescanRequest);
-    mediaAuthorJumpRequest.removeListener(_onAuthorJumpRequest);
     _refreshDebounce?.cancel();
     _changesSub?.cancel();
     super.dispose();
@@ -498,12 +486,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
                   ),
                 ),
                 CompactIconButton(
-                  icon: Icons.view_stream,
-                  tooltip: '动态模式（上下滑动浏览）',
-                  glass: false,
-                  onPressed: _openFeed,
-                ),
-                CompactIconButton(
                   icon: _favOnly ? Icons.favorite : Icons.favorite_border,
                   tooltip: _favOnly ? '显示全部' : '只看收藏',
                   glass: false,
@@ -589,27 +571,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     }
     Clipboard.setData(ClipboardData(text: link));
     showToast(context, '作者链接已复制');
-  }
-
-  Future<void> _openFeed() async {
-    _rememberWorksOffset();
-    var groups = _visibleGroups;
-    if (_selectedAuthor != null) {
-      groups = groups.where((g) => g.key == _selectedAuthor).toList();
-    }
-    final entries = <MediaEntry>[
-      for (final g in groups)
-        for (final e in g.entries) e,
-    ]..sort((a, b) => b.history.finishedAt.compareTo(a.history.finishedAt));
-    if (entries.isEmpty) return;
-    prewarmMediaFeedEntries(entries, context);
-    await Navigator.push(
-      context,
-      glassPageRoute<void>(
-          builder: (_) => MediaFeedPage(entries: entries)),
-    );
-    if (!mounted) return;
-    _restoreWorksOffset();
   }
 
   List<MediaAuthorGroup> get _visibleGroups {

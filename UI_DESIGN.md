@@ -40,7 +40,7 @@ lib/ui/
 │   ├── media_models.dart        # 跨页事件 Notifier 与 MediaEntry 导出
 │   └── media_sort.dart          # 中文拼音排序
 ├── popups/                      # 弹层：anchored_popup / account_card / platform_select / toast
-├── pages/                       # 五个主页 + 详情页 / 瀑布流
+├── pages/                       # 五个主页 + 详情页
 ├── background.dart              # AppBackground / MediaBackdrop
 ├── blackout.dart                # 息屏显示全屏黑屏覆盖层
 ├── theme.dart                   # 主题令牌
@@ -224,7 +224,7 @@ lib/ui/
 
 - 结构：`Align(widthFactor: 1, heightFactor: 1)` → `GlassToolbar`（单按钮）→ `CompactIconButton(glass: false)`。
 - 整体 42×42，与顶部右侧工具栏同高同圆角；默认图标 `Icons.arrow_back`、tooltip「返回」。
-- 使用：媒体库作者页、作品详情页、全屏图片查看器、瀑布流、设置页窄屏返回键。
+- 使用：媒体库作者页、作品详情页、全屏图片查看器、设置页窄屏返回键。
 
 ### 4.9 GlassSwitch（玻璃开关）
 
@@ -280,8 +280,8 @@ lib/ui/
 | 外层 | `Material(transparency)` → `GlassSurface(panel, tintColor: darkGlass ? black : null, padding: 8/2/8/6)` |
 | 进度条 | 轨道高 3、滑块半径 7、overlay 14；active fg，inactive fg alpha 0.25；拖动中显示本地值，松手提交 `seek` |
 | 按钮行 | 快退 44/26、播放暂停 52/34、快进 44/26，间距 14，全部 `CompactIconButton(glass: false)` |
-| 使用 | 详情页媒体卡（中性玻璃、前景 `scheme.primary`）；瀑布流（`darkGlass: true`、前景白色） |
-| 显隐 | 默认常显，点击视频画面切换显隐；详情页与瀑布流均位于视频区域下边缘，单个玻璃框包含进度条 + 按钮行（暂停居中，快退/快进在两侧，全屏在同行最右侧）；全屏不修改屏幕方向，铺满全屏并隐藏系统栏，系统返回键退出全屏回到当前页 |
+| 使用 | 详情页媒体卡（中性玻璃、前景 `scheme.primary`） |
+| 显隐 | 默认常显，点击视频画面切换显隐；详情页位于视频区域下边缘，单个玻璃框包含进度条 + 按钮行（暂停居中，快退/快进在两侧，全屏在同行最右侧）；全屏不修改屏幕方向，铺满全屏并隐藏系统栏，系统返回键退出全屏回到当前页 |
 
 ### 4.15 GlassLoadingBox / runWithGlassLoading（居中等待提示）
 
@@ -370,7 +370,7 @@ lib/ui/
 | `NoGlass.badge` / `NoGlass.countBadge` | 状态徽标与数量角标 |
 | `NoGlass.colorSwatch` | 背景色预设色块 |
 | `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明点击区域；统一走 `GlassTap` 液态按压缩放回弹（卡片缩放 1.03，无水波纹 `InkWell`） |
-| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、统一黑色液态模糊背景（黑色底 + 低清图预生成高斯模糊缓存 + 黑色遮罩，全屏查看器/瀑布流/视频全屏/详情图集共用，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
+| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 统一黑色液态模糊背景（黑色底 + 低清图预生成高斯模糊缓存 + 黑色遮罩，全屏查看器/视频全屏/详情图集共用，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
 | `NoGlass.circle` | 圆形非玻璃底色（如作者头像底） |
 
 使用规则：文字状态、数量角标、平台品牌色、背景色预设、图片/视频画面、封面与头像占位、媒体瓦片、可读性遮罩统一走 `NoGlass`；玻璃横幅 / 选中项 / 输入框统一走 `GlassSurface`。
@@ -388,7 +388,6 @@ lib/ui/
 | 媒体库 | `pages/media_page.dart` | 返回 + 操作工具栏 | 作者列表 / 作品列表 / 作品详情三层 |
 | 设置 | `pages/settings_page.dart` | 返回 + 标题 | 分组设置卡片列表 |
 | 作品详情 | `pages/media_detail.dart` | 返回 + 操作工具栏 | 信息 / 媒体 / 评论三张卡片 |
-| 瀑布流 | `pages/media_feed.dart` | 返回 + 页码 | 全屏媒体 + 底部统一玻璃条 |
 | 全屏图片查看器 | `pages/media_detail.dart` | 返回 + 页码 | 无限循环 PageView 横滑 + 底部预览条 |
 
 ### 5.1 主页面（main_page.dart）
@@ -473,7 +472,7 @@ lib/ui/
 ### 5.7 作品详情（media_detail.dart）
 
 - 路由：`glassPageRoute`（纯水平滑动 240/200ms）；页面背景 `AppBackground`。
-- AppBar：leading `GlassBackButton`；actions `GlassToolbar`：瀑布流、删除、导出媒体、复制链接；导出中按钮显示 16px 进度圈。
+- AppBar：leading `GlassBackButton`；actions `GlassToolbar`：删除、导出媒体、复制链接；导出中按钮显示 16px 进度圈。
 - 主体 `ListView`：三张 `CardBox(padding 14)`。
 
 | 卡片 | 内容 |
@@ -483,27 +482,12 @@ lib/ui/
 | 评论卡 | 评论列表与头像圆 |
 
 - 全屏图片查看器（`ImageViewerPage`，`glassPageRoute`）：
-  - 与瀑布流统一：固定在下层的当前图暗化背景 + `PageView.builder(itemCount: images.length * 1000)` 无限循环横滑，初始页 `len * 500 + initial`，`onPageChanged` 取模更新页码与背景。
+  - 统一：固定在下层的当前图暗化背景 + `PageView.builder(itemCount: images.length * 1000)` 无限循环横滑，初始页 `len * 500 + initial`，`onPageChanged` 取模更新页码与背景。
   - 图片无圆角、无内边距框，`SizedBox.expand` + `Image.file(fit: BoxFit.contain)`；实况图页可叠加视频播放。
   - 单击画面切换纯净显示：背景置黑、隐藏顶部返回/页码、底部预览条以及系统状态栏/导航栏，仅保留居中媒体文件；再次单击恢复。`PageView` 使用固定 key 且背景组件类型保持不变，切换纯净显示时保持当前图片不跳回首张；系统返回键与顶部返回键退出页面（退出时恢复系统栏）。
   - 顶部 SafeArea：左 `GlassBackButton`（42×42），右页码 `GlassSurface(pill, padding 12/6)` 白色 13 w600。
   - 底部 `GlassPreviewStrip`；点击缩略图按最短路径 `animateToPage` 切换；底部位置上移按平台预留：Android `safeBottom + 30`、iOS `safeBottom + 26`、macOS `safeBottom + 24`、Windows/Linux `safeBottom + 22`、Fuchsia `safeBottom + 16`。
   - 性能：进入页面/切换时预缓存前后页图片（前景 1600 宽、模糊背景 640 宽），避免切换时黑屏；玻璃控件共享同一 `BackdropGroup` 减少重复模糊。
-
-### 5.8 瀑布流（media_feed.dart）
-
-- 黑色背景；外层 `PageView.builder` 纵向翻页（`PageScrollPhysics` 跟手拖动吸附 + 滚轮切换），`allowImplicitScrolling: true` 预先构建相邻页，`_precacheAround` 预热当前页及前后两页的封面/模糊背景/宽高与相邻内容图。
-- 每项结构：
-
-| 区域 | 内容 |
-|---|---|
-| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（统一黑色液态模糊：黑色底 + 预渲染低清模糊图 + 黑色遮罩；`_FeedMediaGate` 等背景字节、`MemoryImage` 解码与前景 1600 宽图都完成后才一起显示媒体与背景，无先后顺序） |
-| 前景媒体 | 不做边框和额外留白，直接铺满屏幕边缘：视频按比例 `BoxFit.contain` 最大化（竖屏铺满高度）；图片全屏横向 PageView；切换视频时先显示封面直到新视频打开完成，避免错位与闪烁 |
-| 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)` 统一进度条+按钮+全屏按钮（暂停居中、快退/快进两侧、全屏同一行最右），定位在视频区域下边缘（竖屏铺满高度时自动避让底部信息玻璃条），`AnimatedOpacity` 180ms + `IgnorePointer`；全屏为同页面全屏覆盖层，不修改屏幕方向、铺满全屏并隐藏系统栏，系统返回键退出全屏返回当前页 |
-| 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；仅保留右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)`，不再显示作者名与描述 |
-| 顶部 | 同一行：左 `GlassBackButton`（42 高）；紧邻右侧单独作者玻璃胶囊（头像 32 + 作者名 13 w600，点击跳转作者，不显示描述）；最右侧两个 42 高玻璃胶囊（动态页码 `x/y` + 当前动态媒体文件计数 `1/N`）并排，整体与返回按钮等高对齐 |
-
-- 无底部媒体预览条（预览条仅属于详情页全屏图片查看器）。
 
 ### 5.9 弹层、弹窗、Toast
 
@@ -532,7 +516,7 @@ lib/ui/
 | 媒体库层级切换 | 横向 PageView 同步滑动：进入整体左移 260ms，退出整体右移 220ms，`Clip.hardEdge` |
 | 全屏媒体切换 | 横向拖动跟手滑动（当前页与相邻页同步位移，首尾边缘阻尼），松手按阈值/速度切换或 240ms `easeOutCubic` 回弹；点击预览条滑动切换；外层 `ClipRect` 裁切避免边缘亮边 |
 | 媒体库层级切换 | 作者↔作品层使用 `PageView` 横向同步滑动，动画期间用 `SnapshotWidget` 快照层（含 `AppBackground` 背景）滑动，结束恢复实时页面；进入前预热作品封面，耗时超阈值显示加载框 |
-| 视频控制条 | 默认常显，点击画面切换显隐（`AnimatedOpacity` 180ms + `IgnorePointer`）；详情页与瀑布流统一为视频下边缘的单个液态玻璃框，含进度条、快退/播放暂停/快进、全屏按钮；全屏不改变屏幕方向，铺满全屏并隐藏系统状态栏/导航栏 |
+| 视频控制条 | 默认常显，点击画面切换显隐（`AnimatedOpacity` 180ms + `IgnorePointer`）；详情页统一为视频下边缘的单个液态玻璃框，含进度条、快退/播放暂停/快进、全屏按钮；全屏不改变屏幕方向，铺满全屏并隐藏系统状态栏/导航栏 |
 | 禁用态 | 不缩放、无点击响应；图标 38% alpha，玻璃强度 0.45 |
 | 提示 | 图标按钮保留 `Tooltip` |
 | 息屏显示 | 首页右上角按钮开启前台保活并进入纯黑全屏覆盖层（`BlackoutOverlay`）；黑屏期间点击任意位置退出并恢复亮屏，应用与下载服务继续运行；Android/iOS 隐藏系统栏，iOS 同时隐藏底部小横条 |
@@ -557,7 +541,7 @@ lib/ui/
   - 页面顶部标题为 `GlassTitle` 胶囊，右侧操作区为单个 `GlassToolbar`。
   - 返回按钮统一为 `GlassBackButton`（42×42）。
   - 各页列表顶部留出状态栏 + AppBar 高度，滚动内容可穿过透明 AppBar 与状态栏区域显示，顶部无闲置空白条。
-  - 详情页全屏图片查看器与瀑布流统一使用无限循环 `PageView` 横滑，背景固定随当前页切换。
+  - 详情页全屏图片查看器统一使用无限循环 `PageView` 横滑，背景固定随当前页切换。
   - 进入详情页时背景图直接显示，不先闪背景色；设置页「背景」块统一管理预设色与自定义图片。
   - 弹窗居中、透明遮罩、无整页变暗，面板自身为液态玻璃模糊 + 填充 + 描边，点击面板空白处不误关闭。
   - 设置页分组顺序为：外观 → 媒体库 → 通用 → 保活 → 存储 → 关于。
@@ -568,4 +552,4 @@ lib/ui/
   - 详情页视频自动显示首帧、底部控制条完整可用、全屏图片无框占满显示；全屏查看单击切换纯净显示（隐藏背景与控制层），再次单击恢复。
   - 首页右上角前台保活按钮可进入纯黑息屏状态，点击屏幕恢复；设置页「保活」分组正确显示前台/后台保活状态。
   - 全屏图片底部预览条缩略图使用同心圆角（外层 20 / 缩略图框 14 / 内容 10）并带液态玻璃模糊，当前项白色玻璃高亮。
-  - 瀑布流底部头像与操作按钮在同一玻璃条内。
+
