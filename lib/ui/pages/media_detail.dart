@@ -66,6 +66,7 @@ class _PostDetailPageState extends State<PostDetailPage>
       _videoFullscreen = next;
       _controlsVisible = true;
     });
+    globalBackVisible.value = !next;
     // 只铺满全屏并隐藏系统栏，不修改屏幕方向
     unawaited(setImmersiveSystemUi(next));
   }
@@ -319,7 +320,10 @@ class _PostDetailPageState extends State<PostDetailPage>
 
   @override
   void dispose() {
-    if (_videoFullscreen) unawaited(setImmersiveSystemUi(false));
+    if (_videoFullscreen) {
+      globalBackVisible.value = true;
+      unawaited(setImmersiveSystemUi(false));
+    }
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
     _playingSub?.cancel();
@@ -1242,6 +1246,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   void _toggleCleanMode() {
     final next = !_cleanMode;
     setState(() => _cleanMode = next);
+    globalBackVisible.value = !next;
     unawaited(setImmersiveSystemUi(next));
   }
 
@@ -1334,7 +1339,10 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
 
   @override
   void dispose() {
-    if (_cleanMode) unawaited(setImmersiveSystemUi(false));
+    if (_cleanMode) {
+      globalBackVisible.value = true;
+      unawaited(setImmersiveSystemUi(false));
+    }
     _pageCtrl.dispose();
     _player?.dispose();
     super.dispose();

@@ -73,7 +73,33 @@ class _MainPageState extends State<MainPage> {
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
     mediaJumpRequest.addListener(_onMediaJump);
+    globalBackRequest.addListener(_handleBackAction);
     _schedulePrerender();
+  }
+
+  void _handleBackAction() {
+    if (TaskManager.instance.blackoutActive) return;
+    if (AnchoredPopup.closeAnyOpen()) return;
+    if (_dest == Dest.media && mediaInAuthorView.value) {
+      if (FeedReturnSnapshot.pending) {
+        final entries = FeedReturnSnapshot.entries!;
+        final index = FeedReturnSnapshot.index;
+        FeedReturnSnapshot.clear();
+        Navigator.of(this.context, rootNavigator: true).push(
+          glassPageRoute<void>(
+              builder: (_) => MediaFeedPage(
+                  entries: entries, initialIndex: index)),
+        );
+        return;
+      }
+      mediaExitAuthorRequest.value = true;
+      return;
+    }
+    if (_dest != Dest.home) {
+      _setDest(Dest.home);
+      return;
+    }
+    SystemNavigator.pop();
   }
 
   /// 首帧后按帧空闲依次预渲染其余主页上下文，切页时直接切换已构建页面
@@ -107,6 +133,7 @@ class _MainPageState extends State<MainPage> {
 
   @override
   void dispose() {
+    globalBackRequest.removeListener(_handleBackAction);
     glassEffectPreview.removeListener(_onGlassEffectPreview);
     _sub?.cancel();
     _pendingBadge.dispose();
@@ -165,28 +192,7 @@ class _MainPageState extends State<MainPage> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (TaskManager.instance.blackoutActive) return;
-        if (AnchoredPopup.closeAnyOpen()) return;
-        if (_dest == Dest.media && mediaInAuthorView.value) {
-          if (FeedReturnSnapshot.pending) {
-            final entries = FeedReturnSnapshot.entries!;
-            final index = FeedReturnSnapshot.index;
-            FeedReturnSnapshot.clear();
-            Navigator.of(this.context, rootNavigator: true).push(
-              glassPageRoute<void>(
-                  builder: (_) => MediaFeedPage(
-                      entries: entries, initialIndex: index)),
-            );
-            return;
-          }
-          mediaExitAuthorRequest.value = true;
-          return;
-        }
-        if (_dest != Dest.home) {
-          _setDest(Dest.home);
-          return;
-        }
-        SystemNavigator.pop();
+        _handleBackAction();
       },
       child: AppBackground(
         child: PageInset(

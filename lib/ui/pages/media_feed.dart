@@ -87,6 +87,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       _videoFullscreen = next;
       _controlsVisible = true;
     });
+    globalBackVisible.value = !next;
     // 只铺满全屏并隐藏系统栏，不修改屏幕方向
     unawaited(setImmersiveSystemUi(next));
   }
@@ -172,7 +173,10 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 
   @override
   void dispose() {
-    if (_videoFullscreen) unawaited(setImmersiveSystemUi(false));
+    if (_videoFullscreen) {
+      globalBackVisible.value = true;
+      unawaited(setImmersiveSystemUi(false));
+    }
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
     _controller?.rect.removeListener(_captureActiveVideoAspect);

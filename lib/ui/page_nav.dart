@@ -10,6 +10,12 @@ final ValueNotifier<Dest> currentDest = ValueNotifier(Dest.home);
 /// 液态玻璃强度实时预览（设置页拖动时同步刷新底栏等常驻玻璃）
 final ValueNotifier<int> glassEffectPreview = ValueNotifier<int>(20);
 
+/// 全局返回请求（右下角返回按钮在根路由无路由可退时转发给主页面处理）
+final ValueNotifier<int> globalBackRequest = ValueNotifier<int>(0);
+
+/// 全局返回按钮显隐（全屏/纯净模式等隐藏）
+final ValueNotifier<bool> globalBackVisible = ValueNotifier<bool>(true);
+
 class PageTopNotifier extends ChangeNotifier {
   Dest? page;
 

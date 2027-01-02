@@ -528,6 +528,7 @@ lib/ui/
 | 底部 dock | 按住跟随指针放大指示框（1.15×1.12，90ms）；松手 320ms `easeOutBack` 归位；按钮与 `GlassTap` 共用按压动画 |
 | 弹窗 | 统一 `showGeneralDialog` 120ms 淡入，透明遮罩无整页变暗，面板自身液态玻璃模糊，点击面板空白处不穿透 |
 | 页面路由 | `glassPageRoute` 纯水平滑动：进入 240ms、退出 200ms `easeOutCubic`，无淡入透明叠加 |
+| 苹果全局返回 | iOS 平台在页面右下角（`right 12 / bottom 84 + safeBottom`）显示全局液态玻璃返回按钮（42×42）；优先 `Navigator.maybePop` 返回上一路由，根路由无路由可退时转发主页面执行媒体库作者层返回/回到首页/退出；全屏播放与图片纯净模式隐藏 |
 | 媒体库层级切换 | 横向 PageView 同步滑动：进入整体左移 260ms，退出整体右移 220ms，`Clip.hardEdge` |
 | 全屏媒体切换 | 横向拖动跟手滑动（当前页与相邻页同步位移，首尾边缘阻尼），松手按阈值/速度切换或 240ms `easeOutCubic` 回弹；点击预览条滑动切换；外层 `ClipRect` 裁切避免边缘亮边 |
 | 媒体库层级切换 | 作者↔作品层使用 `PageView` 横向同步滑动，动画期间用 `SnapshotWidget` 快照层（含 `AppBackground` 背景）滑动，结束恢复实时页面；进入前预热作品封面，耗时超阈值显示加载框 |

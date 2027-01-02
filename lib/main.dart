@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -8,6 +9,8 @@ import 'core/task_manager.dart';
 import 'ui/background.dart';
 import 'ui/blackout.dart';
 import 'ui/bootstrap_error.dart';
+import 'ui/glass/glass_components.dart';
+import 'ui/page_nav.dart';
 import 'ui/pages/main_page.dart';
 import 'ui/theme.dart';
 
@@ -91,6 +94,16 @@ class MediaDownloaderApp extends StatefulWidget {
 class _MediaDownloaderAppState extends State<MediaDownloaderApp>
     with WidgetsBindingObserver {
   late bool _darkBg;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  void _handleGlobalBack() {
+    final nav = _navigatorKey.currentState;
+    if (nav != null && nav.canPop()) {
+      nav.maybePop();
+      return;
+    }
+    globalBackRequest.value++;
+  }
 
   @override
   void initState() {
@@ -128,6 +141,7 @@ class _MediaDownloaderAppState extends State<MediaDownloaderApp>
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'MediaDownloader',
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(dark: _darkBg),
       scrollBehavior: const MaterialScrollBehavior().copyWith(
@@ -138,8 +152,54 @@ class _MediaDownloaderAppState extends State<MediaDownloaderApp>
         fit: StackFit.expand,
         children: [
           child ?? const SizedBox.shrink(),
+          if (defaultTargetPlatform == TargetPlatform.iOS)
+            ValueListenableBuilder<bool>(
+              valueListenable: globalBackVisible,
+              builder: (context, visible, _) {
+                if (!visible) return const SizedBox.shrink();
+                return Positioned(
+                  right: 12,
+                  bottom: 84 + MediaQuery.paddingOf(context).bottom,
+                  child: _GlobalBackButton(onTap: _handleGlobalBack),
+                );
+              },
+            ),
           const BlackoutOverlay(),
         ],
+      ),
+    );
+  }
+}
+
+/// 苹果平台全局右下角液态玻璃返回按钮
+class _GlobalBackButton extends StatelessWidget {
+  const _GlobalBackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '返回',
+      button: true,
+      child: SizedBox(
+        width: 42,
+        height: 42,
+        child: GlassSurface(
+          shape: GlassShape.pill,
+          padding: const EdgeInsets.all(3),
+          child: GlassTap(
+            onTap: onTap,
+            child: Center(
+              child: Icon(
+                Icons.arrow_back,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
