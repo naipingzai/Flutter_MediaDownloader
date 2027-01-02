@@ -34,6 +34,19 @@ inline std::string extract_aweme_id(const std::string& text) {
                 return text.substr(start, end - start);
         }
     }
+    // 兼容带查询参数的作品链接：?modal_id= / aweme_id= / item_id= / video_id=
+    static const char* query_keys[] = {"modal_id=", "aweme_id=", "item_id=", "video_id="};
+    for (const char* key : query_keys) {
+        size_t pos = text.find(key);
+        if (pos == std::string::npos)
+            continue;
+        size_t start = pos + std::strlen(key);
+        size_t end = start;
+        while (end < text.size() && std::isdigit(static_cast<unsigned char>(text[end])))
+            ++end;
+        if (end - start >= 15)
+            return text.substr(start, end - start);
+    }
     std::string digits;
     for (char c : text) {
         if (std::isspace(static_cast<unsigned char>(c)))

@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart' as mkv;
 
 import '../../core/task_manager.dart';
 import '../media/media_models.dart';
+import '../motion.dart';
 import '../page_nav.dart';
 import 'media_detail.dart' show PostDetailPage;
 import '../glass/video_controls.dart';
@@ -389,7 +390,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     if (target < 0 || target >= _entries.length || target == _index) return;
     await _pageCtrl.animateToPage(
       target,
-      duration: const Duration(milliseconds: 260),
+      duration: AppMotion.layerIn,
       curve: Curves.easeOutCubic,
     );
   }
@@ -574,7 +575,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               ignoring: !_controlsVisible,
               child: AnimatedOpacity(
                 opacity: _controlsVisible ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
+                duration: AppMotion.normal,
                 child: VideoSeekControls(
                   player: _player!,
                   foreground: Colors.white,
@@ -789,7 +790,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         ignoring: !_controlsVisible,
         child: AnimatedOpacity(
           opacity: _controlsVisible ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.normal,
           child: VideoSeekControls(
             player: _player!,
             foreground: Colors.white,

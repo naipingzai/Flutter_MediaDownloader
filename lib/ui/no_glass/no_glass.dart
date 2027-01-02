@@ -177,12 +177,16 @@ class NoGlass {
     double radius = kRadiusCard,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final content = ColoredBox(color: scheme.surfaceContainerHighest, child: child);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Material(
-        color: scheme.surfaceContainerHighest,
-        child: onTap == null ? child : InkWell(onTap: onTap, child: child),
-      ),
+      child: onTap == null
+          ? content
+          : GlassTap(
+              onTap: onTap,
+              pressScale: kGlassPressScaleCard,
+              child: content,
+            ),
     );
   }
 
@@ -191,13 +195,12 @@ class NoGlass {
     VoidCallback? onTap,
     BorderRadius? borderRadius,
   }) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        borderRadius: borderRadius,
-        onTap: onTap,
-        child: child,
-      ),
+    if (onTap == null) return child;
+    // 统一走 GlassTap 液态按压回弹效果，不使用 Material 水波纹
+    return GlassTap(
+      onTap: onTap,
+      pressScale: kGlassPressScaleCard,
+      child: child,
     );
   }
 

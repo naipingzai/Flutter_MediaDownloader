@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
+import '../motion.dart';
 import '../no_glass/no_glass.dart';
 
 export 'glass.dart';
@@ -441,7 +443,7 @@ Future<T?> showGlassDialog<T>(
     barrierDismissible: barrierDismissible,
     barrierLabel: '关闭',
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 120),
+    transitionDuration: AppMotion.dialog,
     pageBuilder: (dialogContext, _, __) {
       Widget panel = builder(dialogContext);
       if (dismissOnTapInside) {
@@ -514,9 +516,11 @@ Future<bool> showConfirmDialog(
 }
 
 /// 居中提示弹窗：只显示信息内容，点击任意位置关闭
+/// [autoClose] 不为空时会在该时长后自动关闭，避免提示长期停留
 Future<void> showInfoDialog(
   BuildContext context, {
   required String content,
+  Duration? autoClose,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   return showGlassDialog<void>(
@@ -529,15 +533,51 @@ Future<void> showInfoDialog(
         child: GlassSurface(
           shape: GlassShape.panel,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          child: Text(
-            content,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, height: 1.45),
-          ),
+          child: _AutoCloseInfoText(content: content, autoClose: autoClose),
         ),
       ),
     ),
   );
+}
+
+class _AutoCloseInfoText extends StatefulWidget {
+  const _AutoCloseInfoText({required this.content, this.autoClose});
+
+  final String content;
+  final Duration? autoClose;
+
+  @override
+  State<_AutoCloseInfoText> createState() => _AutoCloseInfoTextState();
+}
+
+class _AutoCloseInfoTextState extends State<_AutoCloseInfoText> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    final delay = widget.autoClose;
+    if (delay != null) {
+      _timer = Timer(delay, () {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      widget.content,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 14, height: 1.45),
+    );
+  }
 }
 
 
@@ -660,8 +700,8 @@ class GlassSwitch extends StatelessWidget {
           width: kGlassSwitchWidth - 6,
           height: kGlassSwitchHeight - 6,
           child: AnimatedAlign(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
+            duration: AppMotion.normal,
+            curve: AppMotion.ease,
             alignment: value ? Alignment.centerRight : Alignment.centerLeft,
             child: NoGlass.circle(
               size: kGlassSwitchHeight - 8,

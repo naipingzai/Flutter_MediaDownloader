@@ -11,6 +11,7 @@ import '../../core/models.dart';
 import '../../core/media_export.dart';
 import '../../core/task_manager.dart';
 import '../media/media_models.dart';
+import '../motion.dart';
 import '../page_nav.dart';
 import '../glass/video_controls.dart';
 import 'media_feed.dart';
@@ -534,7 +535,7 @@ class _PostDetailPageState extends State<PostDetailPage>
               ignoring: !_controlsVisible,
               child: AnimatedOpacity(
                 opacity: _controlsVisible ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
+                duration: AppMotion.normal,
                 child: VideoSeekControls(
                   player: _player!,
                   foreground: Colors.white,
@@ -678,7 +679,7 @@ class _PostDetailPageState extends State<PostDetailPage>
                   ignoring: !_controlsVisible,
                   child: AnimatedOpacity(
                     opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 180),
+                    duration: AppMotion.normal,
                     child: VideoSeekControls(
                       player: _player!,
                       foreground: Colors.white,
@@ -1257,7 +1258,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
     if (delta < -(_count ~/ 2)) delta += _count;
     _pageCtrl.animateToPage(
       current + delta,
-      duration: const Duration(milliseconds: 240),
+      duration: AppMotion.pageIn,
       curve: Curves.easeOutCubic,
     );
   }

@@ -11,6 +11,7 @@ import 'media_detail.dart' show PostDetailPage;
 import 'media_feed.dart';
 import '../media/media_models.dart';
 import '../media/media_sort.dart';
+import '../motion.dart';
 import '../page_nav.dart';
 import '../background.dart';
 import '../glass/glass_components.dart';
@@ -229,7 +230,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       if (_layerCtrl.hasClients && (_layerCtrl.page?.round() ?? 0) != 1) {
         await _layerCtrl.animateToPage(
           1,
-          duration: const Duration(milliseconds: 260),
+          duration: AppMotion.layerIn,
           curve: Curves.easeOutCubic,
         );
       }
@@ -252,7 +253,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     _beginLayerSnapshot();
     await _layerCtrl.animateToPage(
       0,
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.layerOut,
       curve: Curves.easeOutCubic,
     );
     _endLayerSnapshot();
@@ -362,7 +363,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
       if (_layerCtrl.hasClients && (_layerCtrl.page?.round() ?? 0) != 1) {
         await _layerCtrl.animateToPage(
           1,
-          duration: const Duration(milliseconds: 260),
+          duration: AppMotion.layerIn,
           curve: Curves.easeOutCubic,
         );
       }

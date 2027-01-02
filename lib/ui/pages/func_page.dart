@@ -355,8 +355,11 @@ class _FuncViewState extends State<FuncView> {
     if (err == null) {
       setState(() => _resultsByMode[modeAtStart] = result.works);
       if (result.works.isEmpty && mounted) {
-        await showInfoDialog(context,
-            content: '未解析到动态内容');
+        await showInfoDialog(
+          context,
+          content: '未解析到动态内容',
+          autoClose: const Duration(seconds: 3),
+        );
       }
       return;
     }

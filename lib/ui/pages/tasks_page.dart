@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/task_manager.dart';
+import '../motion.dart';
 import '../page_nav.dart';
 import '../glass/glass_components.dart';
 import '../ui_utils.dart';
@@ -143,7 +144,7 @@ class _TaskListViewState extends State<TaskListView> {
         .toDouble();
     await _scrollCtrl.animateTo(
       target,
-      duration: const Duration(milliseconds: 260),
+      duration: AppMotion.layerIn,
       curve: Curves.easeOutCubic,
     );
     if (!mounted) return;

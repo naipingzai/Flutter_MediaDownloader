@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 enum Dest { home, progress, history, media, settings }
 
 /// 当前底部主页（供常驻页面按需响应激活状态，避免切页时整棵页面重建）
@@ -30,8 +32,8 @@ void scrollControllerToTop(ScrollController controller) {
 
 Route<T> glassPageRoute<T>({required WidgetBuilder builder}) {
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 240),
-    reverseTransitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: AppMotion.pageIn,
+    reverseTransitionDuration: AppMotion.pageOut,
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return _GlassSnapshotSlide(animation: animation, child: child);
@@ -94,7 +96,7 @@ class _GlassSnapshotSlideState extends State<_GlassSnapshotSlide> {
   @override
   Widget build(BuildContext context) {
     final curved = widget.animation.drive(
-      CurveTween(curve: Curves.easeOutCubic),
+      CurveTween(curve: AppMotion.ease),
     );
     return SlideTransition(
       position: Tween<Offset>(

@@ -271,6 +271,42 @@ inline std::string first_url(const mini_json::ValuePtr& node) {
     return "";
 }
 
+inline std::string trim_text(const std::string& s) {
+    size_t b = s.find_first_not_of(" \t\r\n");
+    size_t e = s.find_last_not_of(" \t\r\n");
+    if (b == std::string::npos)
+        return "";
+    return s.substr(b, e - b + 1);
+}
+
+inline bool is_numeric_id(const std::string& s) {
+    if (s.empty())
+        return false;
+    for (char c : s) {
+        if (!std::isdigit(static_cast<unsigned char>(c)))
+            return false;
+    }
+    return true;
+}
+
+inline std::string node_url_or_str(const mini_json::ValuePtr& node) {
+    if (!node)
+        return "";
+    if (node->type == mini_json::Type::String)
+        return node->as_str();
+    if (node->type == mini_json::Type::Object) {
+        auto urls = node->get("url_list");
+        if (urls && urls->type == mini_json::Type::Array) {
+            for (const auto& u : urls->arr) {
+                std::string s = u ? u->as_str() : "";
+                if (!s.empty())
+                    return s;
+            }
+        }
+    }
+    return "";
+}
+
 // aweme 节点 → 统一作品 JSON（作者列表/合集/搜索共用）
 inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
     using namespace mini_json;
@@ -285,10 +321,34 @@ inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
     if (author && author->type == Type::Object) {
         if (auto n = author->get("nickname"))
             nickname = n->as_str();
+        if (nickname.empty()) {
+            if (auto n = author->get("name"))
+                nickname = n->as_str();
+        }
+        if (nickname.empty()) {
+            // 某些账号没有 nickname，只有抖音号/短 ID；只在非纯数字时作为名字兜底，
+            // 避免界面出现纯数字 ID
+            ValuePtr uid = author->get("unique_id");
+            if (!uid)
+                uid = author->get("short_id");
+            if (uid) {
+                std::string cand = trim_text(uid->as_str());
+                if (!cand.empty() && !is_numeric_id(cand))
+                    nickname = cand;
+            }
+        }
         if (auto s = author->get("sec_uid"))
             sec_uid = s->as_str();
         if (auto u = author->get("uid"))
             author_id = u->as_str_or_num();
+        if (author_id.empty()) {
+            if (auto u = author->get("id_str"))
+                author_id = u->as_str_or_num();
+        }
+        if (author_id.empty()) {
+            if (auto u = author->get("id"))
+                author_id = u->as_str_or_num();
+        }
         if (auto sig = author->get("signature"))
             signature = sig->as_str();
         if (auto v = author->get("follower_count"))
@@ -328,11 +388,27 @@ inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
             view = v->as_int();
     }
 
-    std::string title, cover;
+    std::string title, cover, desc_text;
     int64_t duration = 0;
     ValuePtr desc = aweme->get("desc");
     if (desc)
-        title = trim_hashtags(desc->as_str());
+        desc_text = desc->as_str();
+    title = trim_hashtags(desc_text);
+    if (title.empty()) {
+        // 描述以话题开头/全是话题时不要截成空标题，退回完整描述文本
+        title = trim_text(desc_text);
+    }
+    if (title.empty()) {
+        for (const char* key : {"item_title", "preview_title"}) {
+            if (auto it = aweme->get(key)) {
+                title = trim_text(it->as_str());
+                if (!title.empty())
+                    break;
+            }
+        }
+    }
+    if (title.empty() && !nickname.empty())
+        title = nickname + "的作品";
     ValuePtr video = aweme->get("video");
     if (video && video->type == Type::Object) {
         if (auto d = video->get("duration"))
@@ -356,13 +432,17 @@ inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
 
     auto images = aweme->get("images");
     bool is_images = images && images->type == Type::Array && !images->arr.empty();
+    std::string first_image;
     if (is_images) {
         for (const auto& item : images->arr) {
             if (!item || item->type != Type::Object)
                 continue;
             std::string link = first_url(item);
-            if (!link.empty())
+            if (!link.empty()) {
+                if (first_image.empty())
+                    first_image = link;
                 add_media(link, "image", "jpg", "", 0);
+            }
             // 实况图：images[].video 为随图动态片段
             ValuePtr live = item->get("video");
             if (live && live->type == Type::Object) {
@@ -427,6 +507,9 @@ inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
 
     if (medias.empty())
         return "";
+    // 图文作品通常没有 video.cover，用首图作为作品封面
+    if (cover.empty() && !first_image.empty())
+        cover = first_image;
 
     std::string author_json = "{" + kv("id", author_id) + "," + kv("sec_uid", sec_uid) + "," +
                               kv("name", nickname) + "," + kv("avatar", avatar) + "," +
@@ -434,8 +517,8 @@ inline std::string parse_aweme(const mini_json::ValuePtr& aweme) {
                               "," + knum("following", following) + "," + knum("likes", likes) +
                               "," + knum("works", works) + "}";
 
-    return "{" + kv("work_id", work_id) + "," + kv("title", title) + "," + kv("cover", cover) +
-           "," + kv("share_url", share_url) + "," +
+    return "{" + kv("work_id", work_id) + "," + kv("title", title) + "," + kv("desc", desc_text) +
+           "," + kv("cover", cover) + "," + kv("share_url", share_url) + "," +
            kv("media_type", is_images ? "images" : "video") + "," + kv("create_time", create_time) +
            "," + kv("location", location) + "," + knum("duration", duration) + "," +
            knum("digg", digg) + "," + knum("comment", comment) + "," + knum("view", view) + "," +
@@ -660,15 +743,47 @@ inline std::string parse_live(const std::string& body) {
     std::string room_id, owner_id, owner_sec, owner_name, owner_avatar;
     if (auto v = room->get("id_str"))
         room_id = v->as_str_or_num();
+    if (room_id.empty()) {
+        if (auto v = room->get("id"))
+            room_id = v->as_str_or_num();
+    }
     ValuePtr owner = room->get("owner");
+    if (!owner || owner->type != Type::Object)
+        owner = room->get("owner_info");
     if (owner && owner->type == Type::Object) {
         if (auto n = owner->get("nickname"))
-            owner_name = n->as_str();
+            owner_name = trim_text(n->as_str());
+        if (owner_name.empty()) {
+            if (auto n = owner->get("name"))
+                owner_name = trim_text(n->as_str());
+        }
+        if (owner_name.empty()) {
+            ValuePtr uid = owner->get("unique_id");
+            if (!uid)
+                uid = owner->get("display_id");
+            if (uid) {
+                std::string cand = trim_text(uid->as_str());
+                if (!cand.empty() && !is_numeric_id(cand))
+                    owner_name = cand;
+            }
+        }
         if (auto s = owner->get("sec_uid"))
             owner_sec = s->as_str();
         if (auto u = owner->get("id_str"))
             owner_id = u->as_str_or_num();
-        owner_avatar = first_url(owner->get("avatar_thumb"));
+        if (owner_id.empty()) {
+            if (auto u = owner->get("id"))
+                owner_id = u->as_str_or_num();
+        }
+        if (owner_id.empty()) {
+            if (auto u = owner->get("uid"))
+                owner_id = u->as_str_or_num();
+        }
+        for (const char* key : {"avatar_larger", "avatar_medium", "avatar_thumb"}) {
+            owner_avatar = node_url_or_str(owner->get(key));
+            if (!owner_avatar.empty())
+                break;
+        }
     }
     // stream_url 为优先 HLS 的当前流地址；quality 跟随实际选中的流
     const bool useHls = !hls_url.empty();

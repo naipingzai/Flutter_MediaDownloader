@@ -369,7 +369,7 @@ lib/ui/
 | `NoGlass.placeholder` | 封面 / 头像加载失败占位 |
 | `NoGlass.badge` / `NoGlass.countBadge` | 状态徽标与数量角标 |
 | `NoGlass.colorSwatch` | 背景色预设色块 |
-| `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明高亮点击区域 |
+| `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明点击区域；统一走 `GlassTap` 液态按压缩放回弹（卡片缩放 1.03，无水波纹 `InkWell`） |
 | `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体预渲染模糊暗化背景（低清图预生成高斯模糊并缓存，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
 | `NoGlass.circle` | 圆形非玻璃底色（如作者头像底） |
 
@@ -518,6 +518,8 @@ lib/ui/
 | `showToast` | 根 Overlay `Positioned.fill` + `IgnorePointer`；距底部 `96 + safeBottom`，水平 24；`GlassSurface(kRadiusCard, padding 16/10)` + `ConstrainedBox(maxWidth: 560)` + 居中文字 13；显示 2400ms |
 
 ## 6. 交互与动效
+
+动效统一由 `lib/ui/motion.dart` 的 `AppMotion` 管理（页面切换 240/200ms、媒体库层级 260/220ms、弹窗 120ms、控件显隐 180ms、按压缩放 110/230ms，统一 `easeOutCubic`/`easeOutBack` 曲线）。
 
 | 交互 | 规则 |
 |---|---|

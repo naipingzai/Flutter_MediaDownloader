@@ -354,19 +354,55 @@ List<HistoryItem> _readHistoryIsolate(String path) {
 Map<String, String> _resolveLocalCoversIsolate(List<String> dirs) {
   const exts = {'jpg', 'jpeg', 'png', 'webp'};
   final result = <String, String>{};
+
+  bool isImage(File f) {
+    final ext = f.path.contains('.') ? f.path.split('.').last.toLowerCase() : '';
+    return exts.contains(ext);
+  }
+
+  String? pickFrom(List<File> files) {
+    if (files.isEmpty) return null;
+    final covers = [
+      for (final f in files)
+        if (f.path.toLowerCase().contains('cover')) f.path,
+    ]..sort();
+    if (covers.isNotEmpty) return covers.first;
+    final all = [for (final f in files) f.path]..sort();
+    return all.first;
+  }
+
   for (final d in dirs) {
     try {
       final dir = Directory(d);
       if (!dir.existsSync()) continue;
+      final rootImages = <File>[];
       for (final f in dir.listSync()) {
-        if (f is! File) continue;
-        final ext =
-            f.path.contains('.') ? f.path.split('.').last.toLowerCase() : '';
-        if (exts.contains(ext)) {
-          result[d] = f.path;
-          break;
+        if (f is File && isImage(f)) rootImages.add(f);
+      }
+      var picked = pickFrom(rootImages);
+      if (picked == null) {
+        final mediaDir = Directory('$d/${Storage.mediaDirName}');
+        if (mediaDir.existsSync()) {
+          final mediaImages = <File>[];
+          for (final f in mediaDir.listSync()) {
+            if (f is File && isImage(f)) mediaImages.add(f);
+          }
+          picked = pickFrom(mediaImages);
         }
       }
+      if (picked == null) {
+        for (final p in [
+          '$d/作者信息/avatar.jpg',
+          '$d/作者信息/avatar.png',
+          '$d/作者信息/avatar.jpeg',
+        ]) {
+          if (File(p).existsSync()) {
+            picked = p;
+            break;
+          }
+        }
+      }
+      if (picked != null) result[d] = picked;
     } catch (_) {}
   }
   return result;

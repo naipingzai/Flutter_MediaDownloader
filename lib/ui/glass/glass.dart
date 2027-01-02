@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/task_manager.dart';
 import '../background.dart';
+import '../motion.dart';
 
 const int kGlassTransparency = 80; // 默认玻璃透明度（对应 glassEffect = 20）
 const double kGlassRadius = 20;
@@ -28,11 +29,12 @@ const double kGlassSwitchWidth = 46;
 const double kGlassSwitchHeight = 26;
 const double kGlassPreviewThumbSize = 46;
 const double kGlassDockHeight = 58;
-const double kGlassPressScale = 1.10;
-const Duration kGlassPressInDuration = Duration(milliseconds: 110);
-const Duration kGlassPressOutDuration = Duration(milliseconds: 230);
-const Curve kGlassPressInCurve = Curves.easeOutCubic;
-const Curve kGlassPressOutCurve = Curves.easeOutBack;
+const double kGlassPressScale = AppMotion.pressScale;
+const double kGlassPressScaleCard = AppMotion.pressScaleCard;
+const Duration kGlassPressInDuration = AppMotion.pressIn;
+const Duration kGlassPressOutDuration = AppMotion.pressOut;
+const Curve kGlassPressInCurve = AppMotion.ease;
+const Curve kGlassPressOutCurve = AppMotion.bounce;
 
 const double kRadiusButton = 12;
 const double kRadiusCard = 14;
@@ -180,10 +182,12 @@ class GlassTap extends StatefulWidget {
     super.key,
     required this.child,
     required this.onTap,
+    this.pressScale = kGlassPressScale,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final double pressScale;
 
   @override
   State<GlassTap> createState() => _GlassTapState();
@@ -236,7 +240,7 @@ class _GlassTapState extends State<GlassTap> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: AnimatedScale(
-            scale: _pressed ? kGlassPressScale : 1.0,
+            scale: _pressed ? widget.pressScale : 1.0,
             duration: _pressed
                 ? kGlassPressInDuration
                 : kGlassPressOutDuration,

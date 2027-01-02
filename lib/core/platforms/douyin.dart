@@ -16,6 +16,16 @@ class DouyinPlatform {
 
   static const apiBase = 'https://www.douyin.com';
 
+  /// 直播录制目录统一放在对应作者目录下：抖音/<作者>/直播_<rid>
+  static Directory liveDir(String outputRoot, String rid, String authorName) {
+    final author = MediaDlCore.instance.sanitizeFilename(
+      authorName.isEmpty ? '未知名' : authorName,
+      maxBytes: 60,
+    );
+    return Directory(
+        '$outputRoot/${PlatformId.label(PlatformId.douyin)}/$author/直播_$rid');
+  }
+
   static Future<void> run({
     required HttpClientWrapper http,
     required HlsEngine hls,
@@ -270,20 +280,20 @@ class DouyinPlatform {
   }) async {
     final core = MediaDlCore.instance;
     final all = <Work>[];
+    final referer = 'https://www.douyin.com/search/${Uri.encodeComponent(keyword)}';
     for (var page = 0; page < 10; page++) {
       if (ctx != null && ctx.cancelled) throw MediaDlException('已取消');
-      final q =
-          'keyword=${core.urlEncode(keyword)}&search_channel=aweme_general'
-          '&sort_type=0&publish_time=0&offset=${page * 20}&count=20'
-          '&device_platform=webapp&aid=6383&channel=channel_pc_web'
-          '&version_code=170400&version_name=17.4.0&cookie_enabled=true'
-          '&screen_width=1920&screen_height=1080&browser_language=zh-CN'
-          '&browser_platform=Win32&browser_name=Chrome&browser_version=146.0.0.0';
-      final signed = await mediadlParse((c) => c.dySignSearch(q, ua, cookie));
+      final q = '${core.dyBaseParams()}&search_channel=aweme_general'
+          '&enable_history=1&keyword=${core.urlEncode(keyword)}'
+          '&search_source=normal_search&query_correct_type=1'
+          '&is_filter_search=0&sort_type=0&publish_time=0'
+          '&offset=${page * 20}&count=20&from_group_id=';
+      // 搜索接口同样需要完整的 uifid/msToken/a_bogus/web_sign 签名
+      final signed = await mediadlParse((c) => c.dySign(q, ua, cookie));
       final r = await http.getText(
         '$apiBase/aweme/v1/web/search/item/?$signed',
         ua: ua,
-        referer: 'https://www.douyin.com/',
+        referer: referer,
         cookie: cookie,
       );
       if (!r.ok) {
@@ -381,8 +391,11 @@ class DouyinPlatform {
     final streamUrl = root['stream_url'] as String? ?? '';
     final owner = (root['owner'] as Map?)?.cast<String, dynamic>() ?? const {};
     final ownerName = (owner['name'] as String? ?? '').trim();
+    final authorName = ownerName.isEmpty ? '直播' : ownerName;
+    final ownerId = (owner['id'] ?? '').toString();
+    final ownerSecUid = (owner['sec_uid'] ?? '').toString();
     final ownerAvatar = owner['avatar'] as String? ?? '';
-    final dir = namedDir(outputRoot, PlatformId.douyin, '直播_$rid');
+    final dir = liveDir(outputRoot, rid, authorName);
     await dir.create(recursive: true);
     await File('${dir.path}/info.json').writeAsString(
       const JsonEncoder.withIndent('  ').convert({
@@ -390,9 +403,10 @@ class DouyinPlatform {
         'web_rid': rid,
         'title': title,
         'author': {
-          'name': ownerName.isEmpty ? '直播' : ownerName,
-          'id': (owner['id'] ?? '').toString(),
-          'sec_uid': owner['sec_uid'] ?? '',
+          'name': authorName,
+          'id': ownerId,
+          'sec_uid': ownerSecUid,
+          'avatar': ownerAvatar,
         },
         'share_url': 'https://live.douyin.com/$rid',
         'avatar_url': ownerAvatar,
@@ -402,17 +416,31 @@ class DouyinPlatform {
       }),
       flush: true,
     );
-    if (settings.saveAvatar && ownerAvatar.isNotEmpty) {
+    if (ownerAvatar.isNotEmpty) {
+      // 直播动态封面使用主播头像，保存在直播目录根部供历史记录/媒体库读取
       try {
-        final avatarDir = Directory('${dir.path}/作者信息');
-        if (!await avatarDir.exists()) await avatarDir.create(recursive: true);
-        final avatarPath = '${avatarDir.path}/avatar.jpg';
-        if (!await File(avatarPath).exists()) {
-          final net = (ua: UA.dy, referer: 'https://www.douyin.com/');
-          await http.downloadToFile(ownerAvatar, avatarPath,
-              ua: net.ua, referer: net.referer);
+        final coverPath = '${dir.path}/cover.jpg';
+        if (!await File(coverPath).exists()) {
+          await http.downloadToFile(ownerAvatar, coverPath,
+              ua: UA.dy, referer: 'https://www.douyin.com/');
         }
-      } catch (_) {} // 头像失败不影响录制
+        if (settings.saveAvatar) {
+          final avatarDir =
+              Directory('${dir.parent.path}/作者信息');
+          if (!await avatarDir.exists()) {
+            await avatarDir.create(recursive: true);
+          }
+          final avatarPath = '${avatarDir.path}/avatar.jpg';
+          if (!await File(avatarPath).exists()) {
+            if (await File(coverPath).exists()) {
+              await File(coverPath).copy(avatarPath);
+            } else {
+              await http.downloadToFile(ownerAvatar, avatarPath,
+                  ua: UA.dy, referer: 'https://www.douyin.com/');
+            }
+          }
+        }
+      } catch (_) {} // 头像/封面失败不影响录制
     }
     ctx.log('直播间: $title  主播: ${ownerName.isEmpty ? "未知" : ownerName}');
     if (hlsUrl.isEmpty) {
@@ -425,8 +453,9 @@ class DouyinPlatform {
         cover: ownerAvatar,
         shareUrl: 'https://live.douyin.com/$rid',
         author: Author(
-          name: ownerName.isEmpty ? '直播' : ownerName,
-          id: (owner['id'] ?? '').toString(),
+          name: authorName,
+          id: ownerId,
+          secUid: ownerSecUid,
           avatar: ownerAvatar,
         ),
         mediaType: 'video',
@@ -447,7 +476,17 @@ class DouyinPlatform {
     required TaskContext ctx,
   }) async {
     final rid = work.workId;
-    final dir = namedDir(outputRoot, PlatformId.douyin, '直播_$rid');
+    final dir = liveDir(outputRoot, rid, work.author.name);
+    await dir.create(recursive: true);
+    if (work.cover.isNotEmpty) {
+      final coverPath = '${dir.path}/cover.jpg';
+      try {
+        if (!await File(coverPath).exists()) {
+          await http.downloadToFile(work.cover, coverPath,
+              ua: UA.dy, referer: 'https://www.douyin.com/');
+        }
+      } catch (_) {}
+    }
     final mediaDir = await ensureMediaDir(dir);
     final hlsUrl = work.medias.first.url;
     final duration = settings.douyinLiveDuration;
@@ -467,7 +506,7 @@ class DouyinPlatform {
     );
     ctx.log('录制完成: $out');
     await _appendLiveHistory(dir.path, rid, work.title, [out],
-        work.author.name);
+        work.author.name, work.cover);
     return TaskOutcome(
       title: work.title,
       author: work.author.name,
@@ -483,6 +522,7 @@ class DouyinPlatform {
     String title,
     List<String> files,
     String authorName,
+    String cover,
   ) async {
     try {
       await Storage.instance.appendHistory(
@@ -491,6 +531,7 @@ class DouyinPlatform {
           workId: webRid,
           title: title,
           author: authorName.isEmpty ? '直播' : authorName,
+          cover: cover,
           outputDir: dir,
           files: files,
           finishedAt: DateTime.now().millisecondsSinceEpoch,
@@ -560,7 +601,8 @@ class DouyinAdapter extends PlatformAdapter {
   Directory outputDirFor(
       String platform, String outputRoot, Work work, String kind) {
     if (kind == 'live') {
-      return namedDir(outputRoot, PlatformId.douyin, '直播_${work.workId}');
+      return DouyinPlatform.liveDir(
+          outputRoot, work.workId, work.author.name);
     }
     return super.outputDirFor(platform, outputRoot, work, kind);
   }
@@ -632,7 +674,7 @@ class DouyinAdapter extends PlatformAdapter {
       return;
     }
     if (req.mode == 3) {
-      if (req.rawInput.trim().isEmpty) throw MediaDlException('请先粘贴链接');
+      if (req.rawInput.trim().isEmpty) throw MediaDlException('请输入搜索关键词');
       final kw = req.rawInput.contains('http')
           ? core.extractUrl(req.rawInput)
           : req.rawInput.trim();

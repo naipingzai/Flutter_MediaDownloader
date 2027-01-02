@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../background.dart';
 import '../../core/models.dart';
 import '../../core/task_manager.dart';
+import '../motion.dart';
 import '../page_nav.dart';
 import 'downloads_page.dart';
 import 'func_page.dart';
@@ -455,10 +456,10 @@ class _LiquidDockState extends State<_LiquidDock> {
                           height: indH,
                           child: IgnorePointer(
                             child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 120),
+                              duration: AppMotion.fast,
                               opacity: (pressed || selIdx >= 0) ? 1 : 0,
                               child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
+                                duration: AppMotion.layerOut,
                                 curve: Curves.easeOutCubic,
                                 decoration: NoGlass.decoration(
                                   radius: pressed ? bigH / 2 : innerH / 2,

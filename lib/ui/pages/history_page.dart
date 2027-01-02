@@ -193,9 +193,29 @@ class _HistoryListViewState extends State<HistoryListView> {
                         File(_covers[it.outputDir]!),
                         fit: BoxFit.cover,
                         cacheWidth: 200,
-                        errorBuilder: (_, __, ___) => _coverFallback(context),
+                        errorBuilder: (_, __, ___) => it.cover.isNotEmpty
+                            ? Image.network(
+                                it.cover,
+                                fit: BoxFit.cover,
+                                cacheWidth: 200,
+                                headers: TaskManager.instance
+                                    .avatarHeaders(it.platform),
+                                errorBuilder: (_, __, ___) =>
+                                    _coverFallback(context),
+                              )
+                            : _coverFallback(context),
                       )
-                    : _coverFallback(context),
+                    : it.cover.isNotEmpty
+                        ? Image.network(
+                            it.cover,
+                            fit: BoxFit.cover,
+                            cacheWidth: 200,
+                            headers: TaskManager.instance
+                                .avatarHeaders(it.platform),
+                            errorBuilder: (_, __, ___) =>
+                                _coverFallback(context),
+                          )
+                        : _coverFallback(context),
               ),
             ),
             const SizedBox(width: 8),
