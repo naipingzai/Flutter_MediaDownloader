@@ -166,9 +166,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     );
     player.stream.videoParams.listen((_) {
       _captureActiveVideoAspect();
-      _markVideoFrameReady();
     });
-    _controller!.rect.addListener(_onVideoRectChanged);
     _playCurrent();
     if (mounted) setState(() {});
   }
@@ -181,7 +179,6 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     }
     WidgetsBinding.instance.removeObserver(this);
     _routeAnim?.removeListener(_onRouteAnimation);
-    _controller?.rect.removeListener(_onVideoRectChanged);
     _player?.dispose();
     _pageCtrl.dispose();
     for (final c in _galleryCtrls.values) {
@@ -216,18 +213,6 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 
   bool _isFav(MediaEntry e) => _favs.contains(e.dir);
 
-  void _onVideoRectChanged() {
-    _captureActiveVideoAspect();
-    _markVideoFrameReady();
-  }
-
-  void _markVideoFrameReady() {
-    if (!mounted) return;
-    final path = _openedVideoPath;
-    if (path == null || _videoFrameReadyPath == path) return;
-    setState(() => _videoFrameReadyPath = path);
-  }
-
   Future<void> _playCurrent() async {
     final player = _player;
     if (player == null) return;
@@ -237,12 +222,17 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       _ensureAspect(e);
       final path = e.videos.first.path;
       if (_openedVideoPath != path || _videoFrameReadyPath != path) {
-        // 切换视频时先隐藏旧画面（显示封面），等新视频首帧参数就绪后再显示，
+        // 切换视频时先隐藏旧画面（显示封面），等新视频真正开始出帧后再显示，
         // 避免旧帧/黑屏先出现再跳成新内容
         _openedVideoPath = null;
         _videoFrameReadyPath = null;
         if (mounted) setState(() {});
-        final paramsFuture = player.stream.videoParams.first.timeout(
+        // open() 内部会先 stop 并发出一个空 VideoParams 重置事件，
+        // 必须过滤掉它，只认新视频解码器输出的有效视频参数
+        final paramsFuture = player.stream.videoParams
+            .where((p) => (p.w ?? 0) > 0 && (p.h ?? 0) > 0)
+            .first
+            .timeout(
               const Duration(milliseconds: 1800),
               onTimeout: () => player.state.videoParams,
             );
@@ -252,12 +242,28 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           await paramsFuture;
         } catch (_) {}
         if (!mounted || token != _playToken || _current.dir != e.dir) return;
+        await player.play();
+        if (!mounted || token != _playToken || _current.dir != e.dir) return;
+        // 再等播放进度推进，确保新视频首帧已经解码渲染，
+        // 避免揭开封面瞬间看到旧纹理/黑帧
+        final positionFuture = player.stream.position
+            .where((p) => p > Duration.zero)
+            .first
+            .timeout(
+              const Duration(milliseconds: 800),
+              onTimeout: () => Duration.zero,
+            );
+        try {
+          await positionFuture;
+        } catch (_) {}
+        if (!mounted || token != _playToken || _current.dir != e.dir) return;
         _openedVideoPath = path;
         _videoFrameReadyPath = path;
         _captureActiveVideoAspect();
         if (mounted) setState(() {});
+      } else {
+        await player.play();
       }
-      await player.play();
     } else {
       _openedVideoPath = null;
       _videoFrameReadyPath = null;
@@ -901,32 +907,36 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           ],
         );
       } else {
-        // 新视频首帧就绪前只显示封面；一旦切换为视频画面不再回退封面，
-        // 避免控制器短暂重建时出现“视频→封面→视频”的闪烁
+        // 视频组件始终保持挂载，新视频就绪前用封面盖在上方，
+        // 就绪后只移除封面层，避免 Video 反复挂载/卸载导致画面消失再出现
         media = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _toggleVideoControls,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (showingVideo)
-                mkv.Video(
-                  controller: _controller!,
-                  controls: mkv.NoVideoControls,
-                  fit: BoxFit.cover,
-                  fill: Colors.transparent,
-                )
-              else
+              mkv.Video(
+                controller: _controller!,
+                controls: mkv.NoVideoControls,
+                fit: BoxFit.cover,
+                fill: Colors.transparent,
+              ),
+              if (!showingVideo)
                 Positioned.fill(
-                  child: poster != null
-                      ? Image.file(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _blackFill(),
+                      if (poster != null)
+                        Image.file(
                           File(poster.path),
                           fit: BoxFit.cover,
                           cacheWidth: 1600,
                           gaplessPlayback: true,
                           errorBuilder: (_, __, ___) => _blackFill(),
-                        )
-                      : _blackFill(),
+                        ),
+                    ],
+                  ),
                 ),
             ],
           ),
