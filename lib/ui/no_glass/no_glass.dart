@@ -241,8 +241,24 @@ class NoGlass {
     );
   }
 
-  static Widget darkBackdrop({File? image, int cacheWidth = 640}) {
-    return _DarkBackdrop(image: image, cacheWidth: cacheWidth);
+  static Widget darkBackdrop({
+    File? image,
+    Uint8List? imageBytes,
+    int cacheWidth = 640,
+  }) {
+    if (image == null && imageBytes == null) {
+      return surface(
+        color: Colors.black,
+        radius: 0,
+        borderWidth: 0,
+        child: const SizedBox.expand(),
+      );
+    }
+    return _DarkBackdrop(
+      image: image,
+      imageBytes: imageBytes,
+      cacheWidth: cacheWidth,
+    );
   }
 
   /// 预渲染暗化模糊背景（切页/进入全屏前预热，避免当帧现算）
@@ -252,6 +268,14 @@ class NoGlass {
   }) {
     if (image == null) return Future.value(null);
     return _DarkBackdropCache.preload(image, cacheWidth);
+  }
+
+  static Future<Uint8List?> preCacheDarkBackdropBytes(
+    Uint8List? bytes, {
+    int cacheWidth = 640,
+  }) {
+    if (bytes == null || bytes.isEmpty) return Future.value(null);
+    return _DarkBackdropCache.preloadBytes(bytes, cacheWidth);
   }
 }
 
@@ -268,8 +292,14 @@ class _DarkBackdropCache {
   static String keyOf(File file, int cacheWidth) =>
       '${file.path}|$cacheWidth';
 
+  static String keyOfBytes(Uint8List bytes, int cacheWidth) =>
+      'bytes:${identityHashCode(bytes)}:${bytes.length}|$cacheWidth';
+
   static Uint8List? get(File file, int cacheWidth) =>
       _cache[keyOf(file, cacheWidth)];
+
+  static Uint8List? getBytes(Uint8List bytes, int cacheWidth) =>
+      _cache[keyOfBytes(bytes, cacheWidth)];
 
   static Future<Uint8List?> preload(File file, int cacheWidth) {
     final key = keyOf(file, cacheWidth);
@@ -284,6 +314,19 @@ class _DarkBackdropCache {
     return fut;
   }
 
+  static Future<Uint8List?> preloadBytes(Uint8List bytes, int cacheWidth) {
+    final key = keyOfBytes(bytes, cacheWidth);
+    final hit = _cache[key];
+    if (hit != null) return Future.value(hit);
+    final pending = _pending[key];
+    if (pending != null) return pending;
+    final fut = _generateFromBytes(bytes, cacheWidth).whenComplete(() {
+      _pending.remove(key);
+    });
+    _pending[key] = fut;
+    return fut;
+  }
+
   static Future<Uint8List?> _generate(File file, int cacheWidth) async {
     final key = keyOf(file, cacheWidth);
     final hit = _cache[key];
@@ -291,67 +334,86 @@ class _DarkBackdropCache {
     try {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) return null;
-      final targetWidth = cacheWidth < 128 ? cacheWidth : 128;
-      final codec = await ui.instantiateImageCodec(
-        bytes,
-        targetWidth: targetWidth < 32 ? 32 : targetWidth,
-      );
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      final src = frame.image;
-      final w = src.width;
-      final h = src.height;
-      if (w <= 0 || h <= 0) {
-        src.dispose();
-        return null;
-      }
-      final recorder = ui.PictureRecorder();
-      final bounds = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
-      final canvas = Canvas(recorder, bounds);
-      canvas.drawRect(bounds, Paint()..color = Colors.black);
-      final srcRect = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
-      // 稍微放大绘制以隐藏高斯模糊的边缘透明衰减
-      final dstRect = Rect.fromLTWH(
-        -w * 0.08,
-        -h * 0.08,
-        w * 1.16,
-        h * 1.16,
-      );
-      canvas.drawImageRect(
-        src,
-        srcRect,
-        dstRect,
-        Paint()
-          ..filterQuality = FilterQuality.medium
-          ..imageFilter =
-              ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4, tileMode: TileMode.clamp),
-      );
-      final picture = recorder.endRecording();
-      final output = await picture.toImage(w, h);
-      picture.dispose();
-      src.dispose();
-      final data = await output.toByteData(format: ui.ImageByteFormat.png);
-      output.dispose();
-      final result = data?.buffer.asUint8List();
-      if (result != null) {
-        _cache[key] = result;
-        _order.add(key);
-        while (_order.length > _maxEntries) {
-          final old = _order.removeAt(0);
-          _cache.remove(old);
-        }
-      }
-      return result;
+      return await _blur(bytes, key, cacheWidth);
     } catch (_) {
       return null;
     }
   }
+
+  static Future<Uint8List?> _generateFromBytes(
+      Uint8List bytes, int cacheWidth) async {
+    final key = keyOfBytes(bytes, cacheWidth);
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    try {
+      if (bytes.isEmpty) return null;
+      return await _blur(bytes, key, cacheWidth);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Uint8List?> _blur(
+      Uint8List bytes, String key, int cacheWidth) async {
+    final targetWidth = cacheWidth < 128 ? cacheWidth : 128;
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: targetWidth < 32 ? 32 : targetWidth,
+    );
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    final src = frame.image;
+    final w = src.width;
+    final h = src.height;
+    if (w <= 0 || h <= 0) {
+      src.dispose();
+      return null;
+    }
+    final recorder = ui.PictureRecorder();
+    final bounds = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+    final canvas = Canvas(recorder, bounds);
+    canvas.drawRect(bounds, Paint()..color = Colors.black);
+    final srcRect = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+    // 稍微放大绘制以隐藏高斯模糊的边缘透明衰减
+    final dstRect = Rect.fromLTWH(
+      -w * 0.08,
+      -h * 0.08,
+      w * 1.16,
+      h * 1.16,
+    );
+    canvas.drawImageRect(
+      src,
+      srcRect,
+      dstRect,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..imageFilter =
+            ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4, tileMode: TileMode.clamp),
+    );
+    final picture = recorder.endRecording();
+    final output = await picture.toImage(w, h);
+    picture.dispose();
+    src.dispose();
+    final data = await output.toByteData(format: ui.ImageByteFormat.png);
+    output.dispose();
+    final result = data?.buffer.asUint8List();
+    if (result != null) {
+      _cache[key] = result;
+      _order.add(key);
+      while (_order.length > _maxEntries) {
+        final old = _order.removeAt(0);
+        _cache.remove(old);
+      }
+    }
+    return result;
+  }
 }
 
 class _DarkBackdrop extends StatefulWidget {
-  const _DarkBackdrop({this.image, this.cacheWidth = 640});
+  const _DarkBackdrop({this.image, this.imageBytes, this.cacheWidth = 640});
 
   final File? image;
+  final Uint8List? imageBytes;
   final int cacheWidth;
 
   @override
@@ -372,6 +434,7 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
   void didUpdateWidget(covariant _DarkBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.image?.path != widget.image?.path ||
+        !identical(oldWidget.imageBytes, widget.imageBytes) ||
         oldWidget.cacheWidth != widget.cacheWidth) {
       _sync();
     }
@@ -379,21 +442,29 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
 
   void _sync() {
     final img = widget.image;
-    if (img == null) {
+    final imgBytes = widget.imageBytes;
+    if (img == null && imgBytes == null) {
       _key = null;
       _bytes = null;
       return;
     }
-    final key = _DarkBackdropCache.keyOf(img, widget.cacheWidth);
+    final key = img != null
+        ? _DarkBackdropCache.keyOf(img, widget.cacheWidth)
+        : _DarkBackdropCache.keyOfBytes(imgBytes!, widget.cacheWidth);
     if (key == _key) return;
     _key = key;
-    final hit = _DarkBackdropCache.get(img, widget.cacheWidth);
+    final hit = img != null
+        ? _DarkBackdropCache.get(img, widget.cacheWidth)
+        : _DarkBackdropCache.getBytes(imgBytes!, widget.cacheWidth);
     if (hit != null) {
       _bytes = hit;
       return;
     }
     _bytes = null;
-    unawaited(_DarkBackdropCache.preload(img, widget.cacheWidth).then((data) {
+    final fut = img != null
+        ? _DarkBackdropCache.preload(img, widget.cacheWidth)
+        : _DarkBackdropCache.preloadBytes(imgBytes!, widget.cacheWidth);
+    unawaited(fut.then((data) {
       if (!mounted || _key != key || data == null) return;
       setState(() => _bytes = data);
     }));
@@ -401,7 +472,7 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
 
   @override
   Widget build(BuildContext context) {
-    final image = widget.image;
+    final hasImage = widget.image != null || widget.imageBytes != null;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -411,7 +482,7 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
           borderWidth: 0,
           child: const SizedBox.expand(),
         ),
-        if (image != null && _bytes != null)
+        if (hasImage && _bytes != null)
           Positioned.fill(
             child: Image.memory(
               _bytes!,
@@ -421,7 +492,7 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
-        if (image != null)
+        if (hasImage)
           Positioned.fill(
             child: NoGlass.surface(
               // 统一为黑色液态模糊：黑色底 + 模糊图 + 较深黑色遮罩

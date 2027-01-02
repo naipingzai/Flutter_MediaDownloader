@@ -4,12 +4,16 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.WindowManager
+import java.io.ByteArrayOutputStream
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -43,6 +47,21 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "media_downloader/video_poster")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "firstFrame" -> {
+                        val path = call.argument<String>("path")
+                        val timeMs = (call.argument<Number>("timeMs") ?: 0).toLong()
+                        if (path == null) {
+                            result.success(null)
+                        } else {
+                            extractVideoFrame(path, timeMs, result)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -334,6 +353,70 @@ class MainActivity : FlutterActivity() {
         }
         return DocumentsContract.createDocument(contentResolver, parentUri, mime, name)
             ?: throw Exception("无法创建 $name")
+    }
+
+    // 提取视频指定时间点的真实画面作为封面（JPEG），在后台线程执行
+    private fun extractVideoFrame(path: String, timeMs: Long, result: MethodChannel.Result) {
+        Thread {
+            var retriever: MediaMetadataRetriever? = null
+            var bitmap: Bitmap? = null
+            try {
+                retriever = MediaMetadataRetriever()
+                retriever.setDataSource(path)
+                val option = if (timeMs == 0L) {
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                } else {
+                    MediaMetadataRetriever.OPTION_CLOSEST
+                }
+                bitmap = retriever.getFrameAtTime(timeMs * 1000L, option)
+                    ?: retriever.frameAtTime
+                if (bitmap == null) {
+                    runOnUiThread { result.success(null) }
+                    return@Thread
+                }
+                val rotation = retriever
+                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    ?.toIntOrNull() ?: 0
+                if (rotation != 0) {
+                    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                    val rotated = Bitmap.createBitmap(
+                        bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                    if (rotated !== bitmap) {
+                        bitmap.recycle()
+                        bitmap = rotated
+                    }
+                }
+                val maxSide = 1280
+                val longest = maxOf(bitmap.width, bitmap.height)
+                val scaled = if (longest > maxSide && longest > 0) {
+                    val ratio = maxSide.toDouble() / longest
+                    Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                        (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                        true,
+                    )
+                } else {
+                    bitmap
+                }
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                if (scaled !== bitmap) scaled.recycle()
+                val bytes = out.toByteArray()
+                runOnUiThread { result.success(bytes) }
+            } catch (_: Exception) {
+                runOnUiThread { result.success(null) }
+            } finally {
+                try {
+                    bitmap?.recycle()
+                } catch (_: Exception) {
+                }
+                try {
+                    retriever?.release()
+                } catch (_: Exception) {
+                }
+            }
+        }.start()
     }
 
     private fun guessMime(name: String): String {

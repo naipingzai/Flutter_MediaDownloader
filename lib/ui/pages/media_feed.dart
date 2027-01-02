@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, PointerSignalEvent;
@@ -8,6 +9,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
 
 import '../../core/task_manager.dart';
+import '../../core/video_poster.dart';
 import '../media/media_models.dart';
 import '../motion.dart';
 import '../page_nav.dart';
@@ -25,6 +27,10 @@ void prewarmMediaFeedEntries(
   int count = 2,
 }) {
   for (final e in entries.take(count)) {
+    if (e.videos.isNotEmpty && !e.isImagePost) {
+      unawaited(VideoPoster.forVideo(e.videos.first));
+      continue;
+    }
     final cover = e.cover;
     if (cover != null) {
       precacheImage(ResizeImage(FileImage(cover), width: 1600), context);
@@ -108,6 +114,9 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   int _playToken = 0;
   String? _openedVideoPath;
   String? _videoFrameReadyPath;
+  final Set<String> _posterLoading = {};
+  final Set<String> _posterFailed = {};
+  final Map<String, Uint8List> _posterBytes = {};
 
   @override
   void initState() {
@@ -261,6 +270,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         _videoFrameReadyPath = path;
         _captureActiveVideoAspect();
         if (mounted) setState(() {});
+        unawaited(_captureFirstFramePoster(path));
       } else {
         await player.play();
       }
@@ -269,6 +279,22 @@ class _MediaFeedPageState extends State<MediaFeedPage>
       _videoFrameReadyPath = null;
       await player.pause();
     }
+  }
+
+  Future<void> _captureFirstFramePoster(String path) async {
+    if (Platform.isAndroid || Platform.isIOS) return;
+    if (_posterBytes[path] != null) return;
+    if (TaskManager.instance.cachedVideoCover(path) != null) return;
+    final player = _player;
+    if (player == null) return;
+    try {
+      final shot = await player.screenshot(format: 'image/jpeg');
+      if (shot == null || shot.isEmpty) return;
+      if (await TaskManager.instance.isAllBlackFrame(shot)) return;
+      final bytes = await VideoPoster.store(File(path), shot);
+      if (bytes == null || !mounted) return;
+      setState(() => _posterBytes[path] = bytes);
+    } catch (_) {}
   }
 
   void _ensureAspect(MediaEntry e) {
@@ -326,29 +352,66 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     return 1;
   }
 
+  Uint8List? _posterFor(MediaEntry e) {
+    if (!_hasVideo(e) || e.videos.isEmpty) return null;
+    final path = e.videos.first.path;
+    return _posterBytes[path] ?? TaskManager.instance.cachedVideoCover(path);
+  }
+
+  Future<void> _ensurePoster(MediaEntry e) async {
+    if (!_hasVideo(e) || e.videos.isEmpty) return;
+    final v = e.videos.first;
+    final path = v.path;
+    if (_posterFor(e) != null) return;
+    if (!_posterLoading.add(path)) return;
+    try {
+      var bytes = await VideoPoster.forVideo(v);
+      if (bytes == null || bytes.isEmpty) {
+        // 桌面端无原生首帧解码时退回已下载封面（不再回退作者头像）
+        final cover = e.cover;
+        if (cover != null && await cover.exists()) {
+          try {
+            bytes = await cover.readAsBytes();
+          } catch (_) {
+            bytes = null;
+          }
+        }
+      }
+      if (bytes == null || bytes.isEmpty) {
+        _posterFailed.add(path);
+        if (mounted) setState(() {});
+        return;
+      }
+      try {
+        await precacheImage(MemoryImage(bytes), context);
+      } catch (_) {}
+      final bg = await NoGlass.preCacheDarkBackdropBytes(bytes, cacheWidth: 640);
+      if (bg != null && mounted) {
+        try {
+          await precacheImage(MemoryImage(bg), context);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _posterBytes[path] = bytes!;
+      });
+    } finally {
+      _posterLoading.remove(path);
+    }
+  }
+
   void _precacheAround(int i) {
     for (final j in [i, i + 1, i - 1, i + 2, i - 2]) {
       if (j < 0 || j >= _entries.length) continue;
       final e = _entries[j];
       _ensureAspect(e);
       final near = (j - i).abs() <= 1;
+      if (_hasVideo(e)) {
+        unawaited(_ensurePoster(e));
+        continue;
+      }
       // 背景图（640 宽）与前景内容图（1600 宽）必须一起预缓存，
       // 否则切页时低清背景会晚于内容图解码，出现背景后显示的问题
-      File? bg;
-      if (e.images.isNotEmpty) {
-        final idx = (_imgIdx[e.dir] ?? 0) % e.images.length;
-        bg = e.images[idx];
-      } else {
-        bg = e.cover;
-      }
-      if (bg != null) {
-        precacheImage(ResizeImage(FileImage(bg), width: 640), context);
-        unawaited(NoGlass.preCacheDarkBackdrop(bg, cacheWidth: 640).then((b) {
-          if (b != null && mounted) {
-            precacheImage(MemoryImage(b), context);
-          }
-        }));
-      }
       final cover = e.cover;
       if (cover != null) {
         precacheImage(ResizeImage(FileImage(cover), width: 640), context);
@@ -471,6 +534,23 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               onPageChanged: _onPageChanged,
               itemBuilder: (context, i) {
                 final e = _entries[i];
+                if (_hasVideo(e)) {
+                  final poster = _posterFor(e);
+                  final ready = _videoFrameReadyPath == e.videos.first.path &&
+                      !_videoFullscreen;
+                  final failed = _posterFailed.contains(e.videos.first.path);
+                  if (poster == null && !ready && !failed) {
+                    unawaited(_ensurePoster(e));
+                    return _blackFill();
+                  }
+                  return _FeedMediaGate(
+                    key: ValueKey('feed_gate_${e.dir}'),
+                    backdropBytes: poster,
+                    foregroundBytes: poster,
+                    child: _feedItem(e,
+                        active: i == _index, posterBytes: poster),
+                  );
+                }
                 return _FeedMediaGate(
                   key: ValueKey('feed_gate_${e.dir}'),
                   backdrop: _backgroundFile(e),
@@ -574,13 +654,13 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   Widget _fullscreenVideoLayer(BuildContext context) {
     final e = _activeEntry;
     final controller = _controller!;
-    final poster = e.cover;
+    final poster = _posterFor(e);
     return BackdropGroup(
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (poster != null)
-            NoGlass.darkBackdrop(image: poster, cacheWidth: 640)
+            NoGlass.darkBackdrop(imageBytes: poster, cacheWidth: 640)
           else
             const ColoredBox(color: Colors.black),
           GestureDetector(
@@ -607,10 +687,9 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                       Positioned.fill(
                         child: IgnorePointer(
                           child: Center(
-                            child: Image.file(
+                            child: Image.memory(
                               poster,
                               fit: BoxFit.contain,
-                              cacheWidth: 1600,
                               gaplessPlayback: true,
                               errorBuilder: (_, __, ___) => _blackFill(),
                             ),
@@ -726,13 +805,14 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     );
   }
 
-  Widget _feedItem(MediaEntry e, {required bool active}) {
+  Widget _feedItem(MediaEntry e,
+      {required bool active, Uint8List? posterBytes}) {
     final scheme = Theme.of(context).colorScheme;
     return Stack(
       fit: StackFit.expand,
       children: [
-        _itemBackground(e),
-        _mediaForeground(e, active: active),
+        _itemBackground(e, posterBytes: posterBytes),
+        _mediaForeground(e, active: active, posterBytes: posterBytes),
         Positioned(
           left: 0,
           right: 0,
@@ -831,7 +911,10 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     return c == null ? const [] : [c];
   }
 
-  Widget _itemBackground(MediaEntry e) {
+  Widget _itemBackground(MediaEntry e, {Uint8List? posterBytes}) {
+    if (_hasVideo(e)) {
+      return NoGlass.darkBackdrop(imageBytes: posterBytes, cacheWidth: 640);
+    }
     return NoGlass.darkBackdrop(image: _backgroundFile(e), cacheWidth: 640);
   }
 
@@ -874,9 +957,19 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     );
   }
 
-  Widget _mediaForeground(MediaEntry e, {required bool active}) {
+  Widget _posterWidget(Uint8List? poster) {
+    if (poster == null) return _blackFill();
+    return Image.memory(
+      poster,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => _blackFill(),
+    );
+  }
+
+  Widget _mediaForeground(MediaEntry e,
+      {required bool active, Uint8List? posterBytes}) {
     if (_hasVideo(e)) {
-      final poster = e.cover;
       final aspect = _aspectByDir[e.dir];
       if (aspect == null) {
         return const Positioned.fill(
@@ -894,20 +987,11 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         media = Stack(
           fit: StackFit.expand,
           children: [
-            if (poster != null)
-              Image.file(
-                File(poster.path),
-                fit: BoxFit.cover,
-                cacheWidth: 1600,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => _blackFill(),
-              )
-            else
-              _blackFill(),
+            _posterWidget(posterBytes),
           ],
         );
       } else {
-        // 视频组件始终保持挂载，新视频就绪前用封面盖在上方，
+        // 视频组件始终保持挂载，新视频就绪前用首帧封面盖在上方，
         // 就绪后只移除封面层，避免 Video 反复挂载/卸载导致画面消失再出现
         media = GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -927,11 +1011,10 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                     fit: StackFit.expand,
                     children: [
                       _blackFill(),
-                      if (poster != null)
-                        Image.file(
-                          File(poster.path),
+                      if (posterBytes != null)
+                        Image.memory(
+                          posterBytes,
                           fit: BoxFit.cover,
-                          cacheWidth: 1600,
                           gaplessPlayback: true,
                           errorBuilder: (_, __, ___) => _blackFill(),
                         ),
@@ -998,13 +1081,17 @@ class _MediaFeedPageState extends State<MediaFeedPage>
 class _FeedMediaGate extends StatefulWidget {
   const _FeedMediaGate({
     super.key,
-    required this.backdrop,
-    required this.foreground,
+    this.backdrop,
+    this.backdropBytes,
+    this.foreground = const [],
+    this.foregroundBytes,
     required this.child,
   });
 
   final File? backdrop;
+  final Uint8List? backdropBytes;
   final List<File> foreground;
+  final Uint8List? foregroundBytes;
   final Widget child;
 
   @override
@@ -1024,8 +1111,10 @@ class _FeedMediaGateState extends State<_FeedMediaGate> {
   Future<void> _prepare() async {
     final token = ++_token;
     try {
-      final bytes =
-          await NoGlass.preCacheDarkBackdrop(widget.backdrop, cacheWidth: 640);
+      final bytes = widget.backdropBytes != null
+          ? await NoGlass.preCacheDarkBackdropBytes(widget.backdropBytes,
+              cacheWidth: 640)
+          : await NoGlass.preCacheDarkBackdrop(widget.backdrop, cacheWidth: 640);
       if (!mounted || token != _token) return;
       if (bytes != null) {
         try {
@@ -1033,6 +1122,10 @@ class _FeedMediaGateState extends State<_FeedMediaGate> {
         } catch (_) {}
       }
       final futs = <Future<void>>[];
+      if (widget.foregroundBytes != null) {
+        futs.add(precacheImage(
+            MemoryImage(widget.foregroundBytes!), context));
+      }
       for (final f in widget.foreground) {
         futs.add(precacheImage(
             ResizeImage(FileImage(f), width: 1600), context));

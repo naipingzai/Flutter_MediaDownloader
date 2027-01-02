@@ -38,7 +38,6 @@ class MediaEntry {
   File? get cover {
     if (coverPath.isNotEmpty) return File(coverPath);
     if (images.isNotEmpty) return images.first;
-    if (authorAvatar.isNotEmpty) return File(authorAvatar);
     return null;
   }
 
