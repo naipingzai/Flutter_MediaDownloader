@@ -447,7 +447,7 @@ lib/ui/
   - 进入：`animateToPage(1)`，两页整体左移，260ms `easeOutCubic`。
   - 退出：`animateToPage(0)`，两页整体右移，220ms `easeOutCubic`。
 - 列表视图：作者行 / 作品行使用 `CardBox(height 64, padding 8)`，头像/封面 52×38，标题 13；作者行含重下载/删除，作品行含下载/收藏/删除。
-- 多列网格视图：`GridView.builder`，列数 `Settings.mediaLibraryColumns`（2~5），间距 6，`aspectRatio: 1`；单元格使用 `NoGlass.mediaTile`。
+- 媒体库作者列表与作品列表统一为单列列表视图（已移除顶部多列显示切换及网格视图）。
 - 作者悬浮信息条：`GlassSurface(radius 22, padding 12/8)`，内容为头像 28 + 作者名 13 w600；点击复制作者主页链接。
 - 排序面板 `_MediaSortPanel`：`GlassSurface(radius kRadiusCard, padding 6)`，宽 140；选中项主色 alpha `kTapAlpha` 底 + 主色文字 + check。
 - 确认 / 提示 / 成功反馈统一走 `showConfirmDialog` / `showInfoDialog` / `showToast`。
@@ -461,7 +461,7 @@ lib/ui/
 | 顺序 | 分组 | 配置项 |
 |---|---|---|
 | 1 | 外观 | 背景（预设色块 + 选择/更换/清除图片合并为一个设置块：选择色块会清除图片，选择图片会覆盖底色并取消色块选中）、玻璃取色（`GlassSwitch`，关闭=黑白玻璃底，开启=使用背景图固定主色渲染）、液态玻璃强度（`Slider` 0~100，默认 20，控制磨砂模糊与边缘描边强弱、不改变透明度和填充白度，拖动时设置页与底栏实时预览、松手保存） |
-| 2 | 媒体库 | 多列显示列数（2~5）、网格列数（2~8）、网格图片完整显示、全屏图片预览条 |
+| 2 | 媒体库 | 网格列数（2~8）、网格图片完整显示、全屏图片预览条 |
 | 3 | 通用 | 默认打开平台（弹层选择）、下载进度按钮显示待下载数量 |
 | 4 | 保活 | 前台保活（全平台，`GlassSwitch` + 状态信息）、后台保活（仅 Android `GlassSwitch` + 状态信息；不支持平台显示不支持原因） |
 | 5 | 存储 | 输出目录（`SettingTile` 内 `SelectableText`，仅显示路径） |

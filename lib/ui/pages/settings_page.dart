@@ -365,19 +365,6 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
         ]),
         _section(context, '媒体库', Icons.photo_library_outlined, [
           SettingRow(
-            title: '多列显示列数',
-            subtitle: '2~5 列',
-            trailing: NumberStepper(
-              value: _s.mediaLibraryColumns.clamp(2, 5),
-              min: 2,
-              max: 5,
-              onChanged: (v) {
-                setState(() => _s.mediaLibraryColumns = v);
-                _save();
-              },
-            ),
-          ),
-          SettingRow(
             title: '网格列数',
             subtitle: '2~8 列',
             trailing: NumberStepper(

@@ -339,7 +339,6 @@ class Settings {
   Map<String, Map<String, int>> platformConcurrency;
   int mediaImageColumns; // 详情页网格模式列数（2~8）
   bool mediaImageFitComplete; // 详情页网格图片完整显示（contain；关闭=裁切填满）
-  int mediaLibraryColumns; // 媒体库多列显示列数（2~5）
   bool mediaPreviewStrip; // 全屏图片查看器底部预览条开关
   Map<String, List<String>> detailHiddenByPlatform;
 
@@ -365,7 +364,6 @@ class Settings {
     this.platformConcurrency = const {},
     this.mediaImageColumns = 3,
     this.mediaImageFitComplete = false,
-    this.mediaLibraryColumns = 3,
     this.mediaPreviewStrip = true,
     Map<String, List<String>>? detailHiddenByPlatform,
   }) : detailHiddenByPlatform =
@@ -404,7 +402,6 @@ class Settings {
         },
         'media_image_columns': mediaImageColumns,
         'media_image_fit_complete': mediaImageFitComplete,
-        'media_library_columns': mediaLibraryColumns,
         'media_preview_strip': mediaPreviewStrip,
         'detail_hidden_by_platform': detailHiddenByPlatform,
       };
@@ -441,9 +438,6 @@ class Settings {
         mediaImageColumns: (j['media_image_columns'] as num?)?.toInt() ?? 3,
         mediaImageFitComplete:
             j['media_image_fit_complete'] as bool? ?? false,
-        mediaLibraryColumns:
-            ((j['media_library_columns'] as num?)?.toInt() ?? 3)
-                .clamp(2, 5),
         mediaPreviewStrip: j['media_preview_strip'] as bool? ?? true,
         detailHiddenByPlatform:
             (j['detail_hidden_by_platform'] as Map?)?.map((k, v) => MapEntry(

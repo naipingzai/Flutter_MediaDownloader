@@ -38,7 +38,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   String? _selectedAuthor;
   Set<String> _favorites = {};
   bool _favOnly = false;
-  bool _grid = false;
   final ScrollController _worksCtrl = ScrollController();
   final ScrollController _authorsCtrl = ScrollController();
   final PageController _layerCtrl = PageController();
@@ -185,7 +184,7 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   Future<void> _warmEntries(List<MediaEntry> entries) async {
     if (!mounted) return;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final width = ((_grid ? 200 : 64) * dpr).round().clamp(64, 1024);
+    final width = (64 * dpr).round().clamp(64, 1024);
     final futs = <Future<void>>[];
     for (final e in entries.take(12)) {
       final cover = e.cover;
@@ -474,12 +473,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
             padding: const EdgeInsets.only(right: 8),
             child: GlassToolbar(
               children: [
-                CompactIconButton(
-                  icon: _grid ? Icons.view_list : Icons.grid_view,
-                  tooltip: _grid ? '单列列表' : '多列显示',
-                  glass: false,
-                  onPressed: () => setState(() => _grid = !_grid),
-                ),
                 CompositedTransformTarget(
                   link: _sortPopup.link,
                   child: CompactIconButton(
@@ -683,7 +676,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
     final dockBottom = safeBottom > 0 ? safeBottom : 12.0;
     final topInset = kToolbarHeight + PageInset.topOf(context);
     final entries = _sortedEntries(g);
-    final cols = TaskManager.instance.settings.mediaLibraryColumns.clamp(2, 5);
     return Stack(
       children: [
         BackdropGroup(
@@ -691,35 +683,16 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
           onRefresh: () => _scan(force: true),
           child: AppScrollbar(
             controller: _worksCtrl,
-            child: _grid
-                ? GridView.builder(
-                    controller: _worksCtrl,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(kPageMargin, topInset,
-                        kPageMargin, 54 + DockSpace.of(context)),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 6,
-                      childAspectRatio: 1,
-                    ),
-                    itemCount: entries.length,
-                    itemBuilder: (context, i) => _decorateJump(
-                      context,
-                      entries[i].dir,
-                      _workGridTile(context, entries[i]),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _worksCtrl,
-                    padding: EdgeInsets.fromLTRB(kPageMargin, topInset,
-                        kPageMargin, 54 + DockSpace.of(context)),
-                    itemCount: entries.length,
-                    itemBuilder: (context, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: _maybeJumpHighlighted(context, entries[i]),
-                    ),
-                  ),
+            child: ListView.builder(
+              controller: _worksCtrl,
+              padding: EdgeInsets.fromLTRB(
+                  kPageMargin, topInset, kPageMargin, 54 + DockSpace.of(context)),
+              itemCount: entries.length,
+              itemBuilder: (context, i) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _maybeJumpHighlighted(context, entries[i]),
+              ),
+            ),
           ),
         ),
         ),
@@ -782,45 +755,25 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
   Widget _buildAuthorsPage(BuildContext context) {
     final groups = _visibleGroups;
     if (groups.isEmpty) return const SizedBox.shrink();
-    final cols = TaskManager.instance.settings.mediaLibraryColumns.clamp(2, 5);
     return BackdropGroup(
       child: RefreshIndicator(
       onRefresh: () => _scan(force: true),
       child: AppScrollbar(
         controller: _authorsCtrl,
-        child: _grid
-            ? GridView.builder(
-                controller: _authorsCtrl,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                    kPageMargin,
-                    kToolbarHeight + PageInset.topOf(context),
-                    kPageMargin,
-                    12 + DockSpace.of(context)),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1,
-                ),
-                itemCount: groups.length,
-                itemBuilder: (context, i) =>
-                    _authorGridTile(context, groups[i]),
-              )
-            : ListView.builder(
-                controller: _authorsCtrl,
-                padding: EdgeInsets.fromLTRB(
-                    kPageMargin,
-                    kToolbarHeight + PageInset.topOf(context),
-                    kPageMargin,
-                    12 + DockSpace.of(context)),
-                itemCount: groups.length,
-                itemBuilder: (context, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: _authorRow(context, groups[i],
-                      onTap: () => _openAuthor(groups[i].key)),
-                ),
-              ),
+        child: ListView.builder(
+          controller: _authorsCtrl,
+          padding: EdgeInsets.fromLTRB(
+              kPageMargin,
+              kToolbarHeight + PageInset.topOf(context),
+              kPageMargin,
+              12 + DockSpace.of(context)),
+          itemCount: groups.length,
+          itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _authorRow(context, groups[i],
+                onTap: () => _openAuthor(groups[i].key)),
+          ),
+        ),
       ),
       ),
     );
@@ -843,45 +796,6 @@ class _MediaLibraryViewState extends State<MediaLibraryView>
         ),
         child: child,
       ),
-    );
-  }
-
-  Widget _authorGridTile(BuildContext context, MediaAuthorGroup g) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return NoGlass.mediaTile(
-      context,
-      radius: kRadiusCard,
-      onTap: () => _openAuthor(g.key),
-      child: g.avatar.isNotEmpty
-          ? SizedBox.expand(
-              child: Image.file(
-                File(g.avatar),
-                fit: BoxFit.cover,
-                cacheWidth: (180 * dpr).round(),
-                errorBuilder: (_, __, ___) => _avatarBoxFallback(context),
-              ),
-            )
-          : _avatarBoxFallback(context),
-    );
-  }
-
-  Widget _workGridTile(BuildContext context, MediaEntry e) {
-    final cover = e.cover;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return NoGlass.mediaTile(
-      context,
-      radius: kRadiusCard,
-      onTap: () => _openEntry(e),
-      child: cover != null
-          ? SizedBox.expand(
-              child: Image.file(
-                cover,
-                fit: BoxFit.cover,
-                cacheWidth: (200 * dpr).round(),
-                errorBuilder: (_, __, ___) => _coverFallback(context),
-              ),
-            )
-          : _coverFallback(context),
     );
   }
 

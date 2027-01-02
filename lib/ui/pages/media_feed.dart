@@ -901,50 +901,34 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           ],
         );
       } else {
+        // 新视频首帧就绪前只显示封面；一旦切换为视频画面不再回退封面，
+        // 避免控制器短暂重建时出现“视频→封面→视频”的闪烁
         media = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _toggleVideoControls,
-          child: StreamBuilder<bool>(
-            stream: _player!.stream.playing,
-            initialData: _player!.state.playing,
-            builder: (context, snap) {
-              return AnimatedBuilder(
-                animation:
-                    Listenable.merge([_controller!.id, _controller!.rect]),
-                builder: (context, _) {
-                  final id = _controller!.id.value;
-                  final rect = _controller!.rect.value;
-                  final ready = id != null &&
-                      rect != null &&
-                      rect.width > 1 &&
-                      rect.height > 1;
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (showingVideo && ready)
-                        mkv.Video(
-                          controller: _controller!,
-                          controls: mkv.NoVideoControls,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (showingVideo)
+                mkv.Video(
+                  controller: _controller!,
+                  controls: mkv.NoVideoControls,
+                  fit: BoxFit.cover,
+                  fill: Colors.transparent,
+                )
+              else
+                Positioned.fill(
+                  child: poster != null
+                      ? Image.file(
+                          File(poster.path),
                           fit: BoxFit.cover,
-                          fill: Colors.transparent,
-                        ),
-                      if (!showingVideo || !ready)
-                        Positioned.fill(
-                          child: poster != null
-                              ? Image.file(
-                                  File(poster.path),
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 1600,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, __, ___) => _blackFill(),
-                                )
-                              : _blackFill(),
-                        ),
-                    ],
-                  );
-                },
-              );
-            },
+                          cacheWidth: 1600,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => _blackFill(),
+                        )
+                      : _blackFill(),
+                ),
+            ],
           ),
         );
       }
