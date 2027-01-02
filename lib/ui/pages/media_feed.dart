@@ -891,7 +891,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
             if (poster != null)
               Image.file(
                 File(poster.path),
-                fit: BoxFit.contain,
+                fit: BoxFit.cover,
                 cacheWidth: 1600,
                 gaplessPlayback: true,
                 errorBuilder: (_, __, ___) => _blackFill(),
@@ -925,7 +925,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                         mkv.Video(
                           controller: _controller!,
                           controls: mkv.NoVideoControls,
-                          fit: BoxFit.contain,
+                          fit: BoxFit.cover,
                           fill: Colors.transparent,
                         ),
                       if (!showingVideo || !ready)
@@ -933,7 +933,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                           child: poster != null
                               ? Image.file(
                                   File(poster.path),
-                                  fit: BoxFit.contain,
+                                  fit: BoxFit.cover,
                                   cacheWidth: 1600,
                                   gaplessPlayback: true,
                                   errorBuilder: (_, __, ___) => _blackFill(),
@@ -986,7 +986,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           }
         }));
       },
-      itemBuilder: (context, i) => Center(
+      itemBuilder: (context, i) => SizedBox.expand(
         child: Image.file(
           File(e.images[i % len].path),
           fit: BoxFit.contain,
