@@ -452,6 +452,36 @@ class _SettingsViewState extends State<SettingsView> with WidgetsBindingObserver
               },
             ),
           ),
+          SettingRow(
+            title: '全局返回按钮',
+            subtitle: '所有平台显示悬浮返回按钮，可长按拖动调整位置',
+            trailing: GlassSwitch(
+              value: _s.globalBackButton,
+              onChanged: (v) {
+                setState(() => _s.globalBackButton = v);
+                _save();
+              },
+            ),
+          ),
+          if (_s.globalBackX >= 0 || _s.globalBackY >= 0)
+            SettingRow(
+              title: '返回按钮位置',
+              subtitle: '已自定义位置',
+              trailing: GlassButton(
+                onPressed: () {
+                  setState(() {
+                    _s.globalBackX = -1;
+                    _s.globalBackY = -1;
+                  });
+                  _save();
+                },
+                label: '重置',
+                fontSize: 13,
+                minimumSize: const Size(0, kGlassButtonCompactHeight),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: kGlassButtonCompactPadding),
+              ),
+            ),
         ]),
         _section(context, '保活', Icons.power_settings_new_outlined, [
           ValueListenableBuilder<bool>(

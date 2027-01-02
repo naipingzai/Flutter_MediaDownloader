@@ -330,6 +330,9 @@ class Settings {
   bool glassColorPick; // 玻璃取色开关：关闭=按背景明暗使用黑/白中性底色，开启=从玻璃后方内容取色
   int glassEffect; // 液态玻璃强度 0~100（模糊/填充/描边综合系数，默认 20）
   bool showPendingBadge; // 底部 dock「下载进度」是否显示待下载数量角标
+  bool globalBackButton; // 全局悬浮返回按钮开关（全平台生效）
+  double globalBackX; // 全局返回按钮自定义位置（0~1 归一化，-1=默认右下角）
+  double globalBackY;
   String defaultPlatform; // 启动时功能页默认显示的平台 id（设置页「通用」可选）
   bool backgroundKeepAlive = false; // 后台保活开关（Android：前台服务 + 权限申请）
   bool foregroundKeepAlive = false; // 前台保活开关（全平台：阻止自动息屏）
@@ -353,6 +356,9 @@ class Settings {
     this.glassColorPick = false,
     this.glassEffect = 20,
     this.showPendingBadge = true,
+    this.globalBackButton = true,
+    this.globalBackX = -1,
+    this.globalBackY = -1,
     this.defaultPlatform = PlatformId.bilibili,
     this.backgroundKeepAlive = false,
     this.foregroundKeepAlive = false,
@@ -387,6 +393,9 @@ class Settings {
         'glass_color_pick': glassColorPick,
         'glass_effect': glassEffect,
         'show_pending_badge': showPendingBadge,
+        'global_back_button': globalBackButton,
+        'global_back_x': globalBackX,
+        'global_back_y': globalBackY,
         'default_platform': defaultPlatform,
         'background_keep_alive': backgroundKeepAlive,
         'foreground_keep_alive': foregroundKeepAlive,
@@ -415,6 +424,9 @@ class Settings {
         glassEffect:
             ((j['glass_effect'] as num?)?.toInt() ?? 20).clamp(0, 100),
         showPendingBadge: j['show_pending_badge'] as bool? ?? true,
+        globalBackButton: j['global_back_button'] as bool? ?? true,
+        globalBackX: (j['global_back_x'] as num?)?.toDouble() ?? -1,
+        globalBackY: (j['global_back_y'] as num?)?.toDouble() ?? -1,
         defaultPlatform:
             j['default_platform'] as String? ?? PlatformId.bilibili,
         backgroundKeepAlive: j['background_keep_alive'] as bool? ?? false,

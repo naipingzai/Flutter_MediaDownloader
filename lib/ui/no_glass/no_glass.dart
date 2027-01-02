@@ -424,7 +424,8 @@ class _DarkBackdropState extends State<_DarkBackdrop> {
         if (image != null)
           Positioned.fill(
             child: NoGlass.surface(
-              color: Colors.black.withValues(alpha: .5),
+              // 统一为黑色液态模糊：黑色底 + 模糊图 + 较深黑色遮罩
+              color: Colors.black.withValues(alpha: .62),
               radius: 0,
               borderWidth: 0,
               child: const SizedBox.expand(),

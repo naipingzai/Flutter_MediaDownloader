@@ -370,7 +370,7 @@ lib/ui/
 | `NoGlass.badge` / `NoGlass.countBadge` | 状态徽标与数量角标 |
 | `NoGlass.colorSwatch` | 背景色预设色块 |
 | `NoGlass.mediaTile` / `NoGlass.tapArea` | 媒体缩略图瓦片与透明点击区域；统一走 `GlassTap` 液态按压缩放回弹（卡片缩放 1.03，无水波纹 `InkWell`） |
-| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、媒体预渲染模糊暗化背景（低清图预生成高斯模糊并缓存，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
+| `NoGlass.bottomScrim` / `NoGlass.darkBackdrop` / `NoGlass.mediaBackground` | 瀑布流底部遮罩、统一黑色液态模糊背景（黑色底 + 低清图预生成高斯模糊缓存 + 黑色遮罩，全屏查看器/瀑布流/视频全屏/详情图集共用，切页不再逐帧 `ImageFiltered`）、全屏媒体底色 |
 | `NoGlass.circle` | 圆形非玻璃底色（如作者头像底） |
 
 使用规则：文字状态、数量角标、平台品牌色、背景色预设、图片/视频画面、封面与头像占位、媒体瓦片、可读性遮罩统一走 `NoGlass`；玻璃横幅 / 选中项 / 输入框统一走 `GlassSurface`。
@@ -497,11 +497,11 @@ lib/ui/
 
 | 区域 | 内容 |
 |---|---|
-| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（黑色底 + 预渲染低清模糊暗化图；与前景 1600 宽图、`MemoryImage` 解码结果一起在 `_precacheAround` / `prewarmMediaFeedEntries` 预热，避免切页时背景晚显示且无逐帧模糊开销） |
+| 背景 | `NoGlass.darkBackdrop(image: 当前图, cacheWidth: 640)`（统一黑色液态模糊：黑色底 + 预渲染低清模糊图 + 黑色遮罩；`_FeedMediaGate` 等背景字节、`MemoryImage` 解码与前景 1600 宽图都完成后才一起显示媒体与背景，无先后顺序） |
 | 前景媒体 | 不做边框和额外留白，直接铺满屏幕边缘：视频按比例 `BoxFit.contain` 最大化（竖屏铺满高度）；图片全屏横向 PageView；切换视频时先显示封面直到新视频打开完成，避免错位与闪烁 |
 | 视频控制条 | `VideoSeekControls(darkGlass: true, foreground: white)` 统一进度条+按钮+全屏按钮（暂停居中、快退/快进两侧、全屏同一行最右），定位在视频区域下边缘（竖屏铺满高度时自动避让底部信息玻璃条），`AnimatedOpacity` 180ms + `IgnorePointer`；全屏为同页面全屏覆盖层，不修改屏幕方向、铺满全屏并隐藏系统栏，系统返回键退出全屏返回当前页 |
-| 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；左侧头像 32（黑色 0.25 底，点击跳转作者）；中间作者名 13 w600 + 描述 12（可展开 2 行/20 行）；右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)` |
-| 顶部 | 同一行：左 `GlassBackButton`（42 高）；右侧两个 42 高玻璃胶囊区域并排（动态页码 `x/y` + 当前动态媒体文件计数 `1/N`，横向切图实时更新），右对齐并与返回按钮等高对齐 |
+| 底部玻璃条 | `GlassSurface(pill, tintColor: black, padding: 8/4)`；仅保留右侧收藏/删除/详情 `CompactIconButton(glass: false, 白色)`，不再显示作者名与描述 |
+| 顶部 | 同一行：左 `GlassBackButton`（42 高）；紧邻右侧单独作者玻璃胶囊（头像 32 + 作者名 13 w600，点击跳转作者，不显示描述）；最右侧两个 42 高玻璃胶囊（动态页码 `x/y` + 当前动态媒体文件计数 `1/N`）并排，整体与返回按钮等高对齐 |
 
 - 无底部媒体预览条（预览条仅属于详情页全屏图片查看器）。
 
@@ -528,7 +528,7 @@ lib/ui/
 | 底部 dock | 按住跟随指针放大指示框（1.15×1.12，90ms）；松手 320ms `easeOutBack` 归位；按钮与 `GlassTap` 共用按压动画 |
 | 弹窗 | 统一 `showGeneralDialog` 120ms 淡入，透明遮罩无整页变暗，面板自身液态玻璃模糊，点击面板空白处不穿透 |
 | 页面路由 | `glassPageRoute` 纯水平滑动：进入 240ms、退出 200ms `easeOutCubic`，无淡入透明叠加 |
-| 苹果全局返回 | iOS 平台在页面右下角（`right 12 / bottom 84 + safeBottom`）显示全局液态玻璃返回按钮（42×42）；优先 `Navigator.maybePop` 返回上一路由，根路由无路由可退时转发主页面执行媒体库作者层返回/回到首页/退出；全屏播放与图片纯净模式隐藏 |
+| 全局返回按钮 | 全平台显示（设置页「通用 → 全局返回按钮」开关控制），默认位于右下角（`right 12 / bottom 84 + safeBottom`），42×42 液态玻璃按钮，支持长按拖动自定义位置并归一化持久化（设置页可重置默认位置）；优先 `Navigator.maybePop` 返回上一路由，根路由无路由可退时转发主页面执行媒体库作者层返回/回到首页/退出；全屏播放与图片纯净模式隐藏 |
 | 媒体库层级切换 | 横向 PageView 同步滑动：进入整体左移 260ms，退出整体右移 220ms，`Clip.hardEdge` |
 | 全屏媒体切换 | 横向拖动跟手滑动（当前页与相邻页同步位移，首尾边缘阻尼），松手按阈值/速度切换或 240ms `easeOutCubic` 回弹；点击预览条滑动切换；外层 `ClipRect` 裁切避免边缘亮边 |
 | 媒体库层级切换 | 作者↔作品层使用 `PageView` 横向同步滑动，动画期间用 `SnapshotWidget` 快照层（含 `AppBackground` 背景）滑动，结束恢复实时页面；进入前预热作品封面，耗时超阈值显示加载框 |

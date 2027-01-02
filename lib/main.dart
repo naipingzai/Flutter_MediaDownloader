@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -148,34 +147,143 @@ class _MediaDownloaderAppState extends State<MediaDownloaderApp>
         overscroll: false,
       ),
       home: const MainPage(),
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          child ?? const SizedBox.shrink(),
-          if (defaultTargetPlatform == TargetPlatform.iOS)
-            ValueListenableBuilder<bool>(
-              valueListenable: globalBackVisible,
-              builder: (context, visible, _) {
-                if (!visible) return const SizedBox.shrink();
-                return Positioned(
-                  right: 12,
-                  bottom: 84 + MediaQuery.paddingOf(context).bottom,
-                  child: _GlobalBackButton(onTap: _handleGlobalBack),
-                );
-              },
+      builder: (context, child) => LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            _GlobalBackButtonLayer(
+              constraints: constraints,
+              onBack: _handleGlobalBack,
             ),
-          const BlackoutOverlay(),
-        ],
+            const BlackoutOverlay(),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 苹果平台全局右下角液态玻璃返回按钮
-class _GlobalBackButton extends StatelessWidget {
-  const _GlobalBackButton({required this.onTap});
+/// 全平台全局液态玻璃返回按钮：配置显隐，支持拖动自定义位置
+class _GlobalBackButtonLayer extends StatefulWidget {
+  const _GlobalBackButtonLayer({
+    required this.constraints,
+    required this.onBack,
+  });
+
+  final BoxConstraints constraints;
+  final VoidCallback onBack;
+
+  @override
+  State<_GlobalBackButtonLayer> createState() => _GlobalBackButtonLayerState();
+}
+
+class _GlobalBackButtonLayerState extends State<_GlobalBackButtonLayer> {
+  static const double _btnSize = 42;
+  Offset? _dragTopLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<GlobalBackConfig>(
+      valueListenable: globalBackConfig,
+      builder: (context, cfg, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: globalBackVisible,
+          builder: (context, visible, _) {
+            if (!cfg.enabled || !visible) return const SizedBox.shrink();
+            final padding = MediaQuery.paddingOf(context);
+            final w = widget.constraints.maxWidth;
+            final h = widget.constraints.maxHeight;
+            var maxLeft = w - _btnSize;
+            if (maxLeft < 0) maxLeft = 0;
+            var maxTop = h - _btnSize - padding.bottom;
+            if (maxTop < padding.top) maxTop = padding.top;
+            double left;
+            double top;
+            if (_dragTopLeft != null) {
+              left = _dragTopLeft!.dx;
+              top = _dragTopLeft!.dy;
+            } else if (cfg.x >= 0 && cfg.y >= 0) {
+              left = cfg.x.clamp(0.0, 1.0) * maxLeft;
+              top = padding.top +
+                  cfg.y.clamp(0.0, 1.0) * (maxTop - padding.top);
+            } else {
+              left = maxLeft - 12;
+              top = maxTop - 84;
+            }
+            left = left.clamp(0.0, maxLeft).toDouble();
+            top = top.clamp(padding.top, maxTop).toDouble();
+            return Positioned(
+              left: left,
+              top: top,
+              child: _GlobalBackButton(
+                onTap: widget.onBack,
+                onDragStart: () =>
+                    setState(() => _dragTopLeft = Offset(left, top)),
+                onDragUpdate: (delta) {
+                  final cur = _dragTopLeft ?? Offset(left, top);
+                  setState(() {
+                    _dragTopLeft = Offset(
+                      (cur.dx + delta.dx).clamp(0.0, maxLeft).toDouble(),
+                      (cur.dy + delta.dy)
+                          .clamp(padding.top, maxTop)
+                          .toDouble(),
+                    );
+                  });
+                },
+                onDragEnd: () {
+                  final pos = _dragTopLeft;
+                  if (pos == null) return;
+                  final nx = maxLeft <= 0 ? 0.0 : (pos.dx / maxLeft).clamp(0.0, 1.0);
+                  final ny = maxTop <= padding.top
+                      ? 0.0
+                      : ((pos.dy - padding.top) /
+                              (maxTop - padding.top))
+                          .clamp(0.0, 1.0);
+                  final s = TaskManager.instance.settings;
+                  s.globalBackX = nx.toDouble();
+                  s.globalBackY = ny.toDouble();
+                  globalBackConfig.value = GlobalBackConfig(
+                    enabled: s.globalBackButton,
+                    x: s.globalBackX,
+                    y: s.globalBackY,
+                  );
+                  unawaited(TaskManager.instance.updateSettings(s));
+                  setState(() => _dragTopLeft = null);
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _GlobalBackButton extends StatefulWidget {
+  const _GlobalBackButton({
+    required this.onTap,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
 
   final VoidCallback onTap;
+  final VoidCallback onDragStart;
+  final ValueChanged<Offset> onDragUpdate;
+  final VoidCallback onDragEnd;
+
+  @override
+  State<_GlobalBackButton> createState() => _GlobalBackButtonState();
+}
+
+class _GlobalBackButtonState extends State<_GlobalBackButton> {
+  bool _pressed = false;
+
+  void _press(bool v) {
+    if (_pressed == v) return;
+    setState(() => _pressed = v);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,19 +291,41 @@ class _GlobalBackButton extends StatelessWidget {
     return Semantics(
       label: '返回',
       button: true,
-      child: SizedBox(
-        width: 42,
-        height: 42,
-        child: GlassSurface(
-          shape: GlassShape.pill,
-          padding: const EdgeInsets.all(3),
-          child: GlassTap(
-            onTap: onTap,
-            child: Center(
-              child: Icon(
-                Icons.arrow_back,
-                size: 20,
-                color: scheme.onSurfaceVariant,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: (_) => _press(true),
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        onPanStart: (_) {
+          _press(true);
+          widget.onDragStart();
+        },
+        onPanUpdate: (d) => widget.onDragUpdate(d.delta),
+        onPanEnd: (_) {
+          _press(false);
+          widget.onDragEnd();
+        },
+        onPanCancel: () {
+          _press(false);
+          widget.onDragEnd();
+        },
+        child: AnimatedScale(
+          scale: _pressed ? kGlassPressScale : 1.0,
+          duration: _pressed ? kGlassPressInDuration : kGlassPressOutDuration,
+          curve: _pressed ? kGlassPressInCurve : kGlassPressOutCurve,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: GlassSurface(
+              shape: GlassShape.pill,
+              padding: const EdgeInsets.all(3),
+              child: Center(
+                child: Icon(
+                  Icons.arrow_back,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

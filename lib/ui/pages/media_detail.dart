@@ -489,11 +489,13 @@ class _PostDetailPageState extends State<PostDetailPage>
     final controller = _videoController!;
     final cover =
         _videoCoverByPath[v.path] ?? TaskManager.instance.cachedVideoCover(v.path);
-    return ColoredBox(
-      color: Colors.black,
-      child: Stack(
+    return Stack(
         fit: StackFit.expand,
         children: [
+          if (e.cover != null)
+            NoGlass.darkBackdrop(image: e.cover, cacheWidth: 640)
+          else
+            const ColoredBox(color: Colors.black),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _toggleVideoControls,
@@ -556,8 +558,7 @@ class _PostDetailPageState extends State<PostDetailPage>
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 
 

@@ -16,6 +16,22 @@ final ValueNotifier<int> globalBackRequest = ValueNotifier<int>(0);
 /// 全局返回按钮显隐（全屏/纯净模式等隐藏）
 final ValueNotifier<bool> globalBackVisible = ValueNotifier<bool>(true);
 
+class GlobalBackConfig {
+  const GlobalBackConfig({
+    this.enabled = true,
+    this.x = -1,
+    this.y = -1,
+  });
+
+  final bool enabled;
+  final double x;
+  final double y;
+}
+
+/// 全局返回按钮配置（全平台显示开关 + 自定义归一化位置）
+final ValueNotifier<GlobalBackConfig> globalBackConfig =
+    ValueNotifier<GlobalBackConfig>(const GlobalBackConfig());
+
 class PageTopNotifier extends ChangeNotifier {
   Dest? page;
 

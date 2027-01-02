@@ -39,6 +39,9 @@ class _MainPageState extends State<MainPage> {
   final ValueNotifier<int> _pendingBadge = ValueNotifier<int>(0);
   bool _lastGlassColorPick = false;
   int _lastGlassEffect = 20;
+  bool _lastGlobalBackButton = true;
+  double _lastGlobalBackX = -1;
+  double _lastGlobalBackY = -1;
   final Map<Dest, Widget> _pageCache = {};
   String? _pagePlatform;
   int _prerenderGen = 0;
@@ -70,6 +73,15 @@ class _MainPageState extends State<MainPage> {
     _lastGlassEffect = TaskManager.instance.settings.glassEffect;
     glassEffectPreview.value = _lastGlassEffect;
     glassEffectPreview.addListener(_onGlassEffectPreview);
+    final gb = TaskManager.instance.settings;
+    _lastGlobalBackButton = gb.globalBackButton;
+    _lastGlobalBackX = gb.globalBackX;
+    _lastGlobalBackY = gb.globalBackY;
+    globalBackConfig.value = GlobalBackConfig(
+      enabled: gb.globalBackButton,
+      x: gb.globalBackX,
+      y: gb.globalBackY,
+    );
     _pendingBadge.value = _pendingCount();
     _sub = TaskManager.instance.changes.listen((_) => _onManagerChange());
     mediaJumpRequest.addListener(_onMediaJump);
@@ -171,6 +183,18 @@ class _MainPageState extends State<MainPage> {
         _pageCache[d] = _buildPage(d);
       }
       if (mounted) setState(() {});
+    }
+    if (s.globalBackButton != _lastGlobalBackButton ||
+        s.globalBackX != _lastGlobalBackX ||
+        s.globalBackY != _lastGlobalBackY) {
+      _lastGlobalBackButton = s.globalBackButton;
+      _lastGlobalBackX = s.globalBackX;
+      _lastGlobalBackY = s.globalBackY;
+      globalBackConfig.value = GlobalBackConfig(
+        enabled: s.globalBackButton,
+        x: s.globalBackX,
+        y: s.globalBackY,
+      );
     }
   }
 

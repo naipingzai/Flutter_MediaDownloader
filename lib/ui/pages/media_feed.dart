@@ -67,8 +67,6 @@ class MediaFeedPage extends StatefulWidget {
 
 class _MediaFeedPageState extends State<MediaFeedPage>
     with WidgetsBindingObserver {
-  final Set<String> _descExpanded = {};
-
   bool _controlsVisible = true;
   bool _videoFullscreen = false;
 
@@ -339,6 +337,12 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               ResizeImage(FileImage(File(f.path)), width: 1600), context);
           precacheImage(
               ResizeImage(FileImage(File(f.path)), width: 640), context);
+          unawaited(NoGlass.preCacheDarkBackdrop(f, cacheWidth: 640)
+              .then((b) {
+            if (b != null && mounted) {
+              precacheImage(MemoryImage(b), context);
+            }
+          }));
         }
       }
     }
@@ -435,8 +439,15 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               controller: _pageCtrl,
               itemCount: _entries.length,
               onPageChanged: _onPageChanged,
-              itemBuilder: (context, i) =>
-                  _feedItem(_entries[i], active: i == _index),
+              itemBuilder: (context, i) {
+                final e = _entries[i];
+                return _FeedMediaGate(
+                  key: ValueKey('feed_gate_${e.dir}'),
+                  backdrop: _backgroundFile(e),
+                  foreground: _gateForeground(e),
+                  child: _feedItem(e, active: i == _index),
+                );
+              },
             ),
           ),
           Positioned(
@@ -453,7 +464,14 @@ class _MediaFeedPageState extends State<MediaFeedPage>
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _authorPill(context, _activeEntry),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
                     child: Row(
@@ -527,11 +545,13 @@ class _MediaFeedPageState extends State<MediaFeedPage>
     final controller = _controller!;
     final poster = e.cover;
     return BackdropGroup(
-      child: ColoredBox(
-      color: Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (poster != null)
+            NoGlass.darkBackdrop(image: poster, cacheWidth: 640)
+          else
+            const ColoredBox(color: Colors.black),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _toggleVideoControls,
@@ -597,10 +617,77 @@ class _MediaFeedPageState extends State<MediaFeedPage>
           ),
         ],
       ),
-      ),
     );
   }
 
+  void _jumpToAuthor(MediaEntry e) {
+    FeedReturnSnapshot.entries = _entries;
+    FeedReturnSnapshot.index = _index;
+    mediaAuthorJumpRequest.value =
+        '${e.history.platform}/${e.authorName.isEmpty ? "未知作者" : e.authorName}';
+    Navigator.pop(context);
+  }
+
+  Widget _authorPill(BuildContext context, MediaEntry e) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final name = e.authorName.isEmpty ? '未知作者' : e.authorName;
+    return Material(
+      type: MaterialType.transparency,
+      child: SizedBox(
+        height: 42,
+        child: GlassSurface(
+          shape: GlassShape.pill,
+          tintColor: Colors.black,
+          padding: const EdgeInsets.only(left: 4, right: 12),
+          child: GlassTap(
+            onTap: () => _jumpToAuthor(e),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                NoGlass.circle(
+                  size: 32,
+                  color: Colors.white.withValues(alpha: .12),
+                  child: e.authorAvatar.isNotEmpty
+                      ? ClipOval(
+                          child: Image.file(
+                            File(e.authorAvatar),
+                            width: 32,
+                            height: 32,
+                            fit: BoxFit.cover,
+                            cacheWidth: (96 * dpr).round(),
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.person,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _feedItem(MediaEntry e, {required bool active}) {
     final scheme = Theme.of(context).colorScheme;
@@ -630,81 +717,7 @@ class _MediaFeedPageState extends State<MediaFeedPage>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  GestureDetector(
-                    onTap: () {
-                      FeedReturnSnapshot.entries = _entries;
-                      FeedReturnSnapshot.index = _index;
-                      mediaAuthorJumpRequest.value =
-                          '${e.history.platform}/${e.authorName.isEmpty ? "未知作者" : e.authorName}';
-                      Navigator.pop(context);
-                    },
-                    child: NoGlass.circle(
-                      size: 32,
-                      color: Colors.black.withValues(alpha: 0.25),
-                      child: e.authorAvatar.isNotEmpty
-                          ? ClipOval(
-                              child: Image.file(
-                                File(e.authorAvatar),
-                                width: 32,
-                                height: 32,
-                                fit: BoxFit.cover,
-                                cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
-                                errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.person,
-                                  size: 18,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            )
-                          : const Icon(
-                              Icons.person,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          e.authorName.isEmpty ? '未知作者' : e.authorName,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (e.desc.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: GestureDetector(
-                              onTap: () => setState(() {
-                                if (!_descExpanded.add(e.dir)) {
-                                  _descExpanded.remove(e.dir);
-                                }
-                              }),
-                              child: Text(
-                                e.desc,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.3,
-                                  color: Colors.white.withValues(alpha: .9),
-                                ),
-                                maxLines:
-                                    _descExpanded.contains(e.dir) ? 20 : 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
+                  const Spacer(),
                   _barAction(
                     icon: _isFav(e) ? Icons.favorite : Icons.favorite_border,
                     tooltip: _isFav(e) ? '取消收藏' : '收藏',
@@ -761,15 +774,29 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         child: const SizedBox.expand(),
       );
 
-  Widget _itemBackground(MediaEntry e) {
-    File? img;
+  File? _backgroundFile(MediaEntry e) {
     if (e.images.isNotEmpty) {
       final idx = (_imgIdx[e.dir] ?? 0) % e.images.length;
-      img = e.images[idx];
-    } else {
-      img = e.cover;
+      return e.images[idx];
     }
-    return NoGlass.darkBackdrop(image: img, cacheWidth: 640);
+    return e.cover;
+  }
+
+  List<File> _gateForeground(MediaEntry e) {
+    if (_hasVideo(e)) {
+      final c = e.cover;
+      return c == null ? const [] : [c];
+    }
+    if (e.images.isNotEmpty) {
+      final idx = (_imgIdx[e.dir] ?? 0) % e.images.length;
+      return [e.images[idx]];
+    }
+    final c = e.cover;
+    return c == null ? const [] : [c];
+  }
+
+  Widget _itemBackground(MediaEntry e) {
+    return NoGlass.darkBackdrop(image: _backgroundFile(e), cacheWidth: 640);
   }
 
   Widget _videoControlsOverlay(BuildContext context, MediaEntry e) {
@@ -922,6 +949,12 @@ class _MediaFeedPageState extends State<MediaFeedPage>
         setState(() => _imgIdx[e.dir] = idx);
         precacheImage(
             ResizeImage(FileImage(e.images[idx]), width: 640), context);
+        unawaited(NoGlass.preCacheDarkBackdrop(e.images[idx], cacheWidth: 640)
+            .then((b) {
+          if (b != null && mounted) {
+            precacheImage(MemoryImage(b), context);
+          }
+        }));
       },
       itemBuilder: (context, i) => Center(
         child: Image.file(
@@ -935,4 +968,66 @@ class _MediaFeedPageState extends State<MediaFeedPage>
   }
 
 
+}
+
+/// 媒体就绪门：等背景模糊图与前景媒体都完成解码后再一起显示，避免出现先后顺序
+class _FeedMediaGate extends StatefulWidget {
+  const _FeedMediaGate({
+    super.key,
+    required this.backdrop,
+    required this.foreground,
+    required this.child,
+  });
+
+  final File? backdrop;
+  final List<File> foreground;
+  final Widget child;
+
+  @override
+  State<_FeedMediaGate> createState() => _FeedMediaGateState();
+}
+
+class _FeedMediaGateState extends State<_FeedMediaGate> {
+  bool _ready = false;
+  int _token = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
+  }
+
+  Future<void> _prepare() async {
+    final token = ++_token;
+    try {
+      final bytes =
+          await NoGlass.preCacheDarkBackdrop(widget.backdrop, cacheWidth: 640);
+      if (!mounted || token != _token) return;
+      if (bytes != null) {
+        try {
+          await precacheImage(MemoryImage(bytes), context);
+        } catch (_) {}
+      }
+      final futs = <Future<void>>[];
+      for (final f in widget.foreground) {
+        futs.add(precacheImage(
+            ResizeImage(FileImage(f), width: 1600), context));
+      }
+      if (futs.isNotEmpty) {
+        try {
+          await Future.wait(futs).timeout(const Duration(seconds: 4));
+        } catch (_) {}
+      }
+    } catch (_) {}
+    if (!mounted || token != _token) return;
+    setState(() => _ready = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const ColoredBox(color: Colors.black, child: SizedBox.expand());
+    }
+    return widget.child;
+  }
 }
